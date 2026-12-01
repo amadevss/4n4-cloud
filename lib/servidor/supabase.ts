@@ -264,7 +264,7 @@ export interface ConexionBd {
  * Datos de conexión para n8n vía el pooler compartido (Supavisor).
  *
  * Por qué el pooler y no `db.<ref>.supabase.co`: la conexión directa del plan gratuito es solo IPv6
- * y los Spaces de HF solo tienen salida IPv4. El pooler compartido sí es IPv4.
+ * y la salida IPv6 de los servicios de Render no está garantizada. El pooler compartido sí es IPv4.
  *
  * Por qué el puerto 5432 aunque la respuesta diga otro: en el pooler compartido el puerto 5432 es
  * SIEMPRE modo sesión y el 6543 modo transacción (pool_mode/db_port describen la config del proyecto,

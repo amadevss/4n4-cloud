@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import type { CuentasResp, RespuestaError } from "@/lib/tipos";
-import { estadoSupabase, etapaSpace } from "@/lib/cliente/formato";
+import { pedir } from "@/lib/cliente/api";
+import { estadoSupabase, URL_API_KEYS_RENDER, urlServicioRender } from "@/lib/cliente/formato";
 import { Estado, Girando, MensajeError } from "@/components/ui";
 
 export function Avatar({ src, nombre, tamano = 40 }: { src?: string; nombre: string; tamano?: number }) {
-  const url = src?.startsWith("/") ? `https://huggingface.co${src}` : src;
+  const url = src;
   if (!url) {
     return (
       <span
@@ -55,10 +56,10 @@ function Cuenta({
   );
 }
 
-function BotonDesconectar({ servicio, alTerminar }: { servicio: "hf" | "supabase"; alTerminar: () => void }) {
+function BotonDesconectar({ servicio, alTerminar }: { servicio: "render" | "supabase"; alTerminar: () => void }) {
   const [trabajando, setTrabajando] = useState(false);
   async function desconectar() {
-    const nombre = servicio === "hf" ? "Hugging Face" : "Supabase";
+    const nombre = servicio === "render" ? "Render" : "Supabase";
     if (!window.confirm(`¿Desconectar ${nombre} de este navegador? Tu n8n y tus datos no se borran.`)) return;
     setTrabajando(true);
     try {
@@ -88,11 +89,11 @@ export function TarjetasCuentas({
 }) {
   const cargando = cuentas === null;
   const error = cuentas && !cuentas.ok ? cuentas : null;
-  const hf = cuentas?.ok ? cuentas.hf : null;
+  const render = cuentas?.ok ? cuentas.render : null;
   const sb = cuentas?.ok ? cuentas.supabase : null;
   const expirado = error?.codigo === "token_expirado";
   const motivo = (c: unknown) => (c && typeof c === "object" && "motivo" in c ? (c as { motivo?: string }).motivo : undefined);
-  const hfExpirado = expirado || motivo(hf) === "token_expirado";
+  const renderExpirado = expirado || motivo(render) === "token_expirado";
   const sbExpirado = expirado || motivo(sb) === "token_expirado";
 
   return (
@@ -101,11 +102,11 @@ export function TarjetasCuentas({
         expirado ? (
           <div role="alert" className="rounded-lg border border-margen/40 bg-margen-claro px-4 py-3">
             <p className="font-semibold">{error.error}</p>
-            <p className="mt-1 text-[0.95rem] text-tinta-suave">El permiso de una de tus cuentas venció. Vuelve a conectarla; tu n8n no se ve afectado.</p>
+            <p className="mt-1 text-[0.95rem] text-tinta-suave">
+              El permiso de una de tus cuentas venció. Vuelve a conectarla; tu n8n no se ve afectado. Para Render, pega una
+              nueva API key en su tarjeta, abajo.
+            </p>
             <div className="mt-2 flex flex-wrap gap-2">
-              <a href="/api/conectar/hf" className="boton boton-secundario min-h-9 py-1 text-sm">
-                Reconectar Hugging Face
-              </a>
               <a href="/api/conectar/supabase" className="boton boton-secundario min-h-9 py-1 text-sm">
                 Reconectar Supabase
               </a>
@@ -129,56 +130,52 @@ export function TarjetasCuentas({
         </Cuenta>
 
         <Cuenta
-          nombre="Hugging Face"
-          conectada={Boolean(hf?.conectado)}
+          nombre="Render"
+          conectada={Boolean(render?.conectado)}
           pie={
-            cargando ? null : hf?.conectado ? (
+            cargando ? null : render?.conectado ? (
               <>
-                <a href={`https://huggingface.co/${hf.username}`} target="_blank" rel="noopener noreferrer" className="boton boton-texto text-sm">
-                  Ver mi perfil
+                <a href="https://dashboard.render.com/" target="_blank" rel="noopener noreferrer" className="boton boton-texto text-sm">
+                  Abrir Render
                 </a>
-                <BotonDesconectar servicio="hf" alTerminar={alCambiar} />
+                <BotonDesconectar servicio="render" alTerminar={alCambiar} />
               </>
-            ) : (
-              <a href="/api/conectar/hf" className="boton boton-primario w-full">
-                {hfExpirado ? "Reconectar Hugging Face" : "Conectar Hugging Face"}
-              </a>
-            )
+            ) : null
           }
         >
           {cargando ? (
             <Esqueleto />
-          ) : hf?.conectado ? (
+          ) : render?.conectado ? (
             <>
-              <div className="flex items-center gap-3">
-                <Avatar src={hf.avatar} nombre={hf.username} />
-                <p className="min-w-0 truncate font-semibold">Conectado como {hf.username}</p>
-              </div>
-              <h4 className="mt-4 text-sm font-semibold text-tinta-suave">Tus Spaces ({hf.spaces.length})</h4>
-              {hf.spaces.length ? (
+              <p className="min-w-0 truncate font-semibold">
+                <span aria-hidden="true">✅ </span>Conectado: {render.workspace.nombre}
+              </p>
+              <h4 className="mt-4 text-sm font-semibold text-tinta-suave">Tus servicios ({render.servicios.length})</h4>
+              {render.servicios.length ? (
                 <ul className="mt-1 divide-y divide-renglon text-[0.95rem]">
-                  {hf.spaces.slice(0, 6).map((s) => {
-                    const e = etapaSpace(s.estado);
-                    return (
-                      <li key={s.id} className="flex items-center justify-between gap-3 py-1.5">
-                        <span className={`min-w-0 truncate ${s.id.endsWith("/4n4-n8n") ? "font-bold" : ""}`}>{s.id.split("/").pop()}</span>
-                        <span className="shrink-0 text-sm">
-                          <Estado tono={e.tono}>{e.texto}</Estado>
-                        </span>
-                      </li>
-                    );
-                  })}
+                  {render.servicios.slice(0, 6).map((s) => (
+                    <li key={s.id} className="flex items-center justify-between gap-3 py-1.5">
+                      <a
+                        href={urlServicioRender(s.id)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={s.url}
+                        className={`min-w-0 truncate underline-offset-2 hover:underline ${s.nombre === "4n4-n8n" ? "font-bold" : ""}`}
+                      >
+                        {s.nombre}
+                      </a>
+                      <span className="shrink-0 text-sm">
+                        <Estado tono={s.suspendido ? "pausa" : "bien"}>{s.suspendido ? "Suspendido" : "Activo"}</Estado>
+                      </span>
+                    </li>
+                  ))}
                 </ul>
               ) : (
-                <p className="mt-1 text-[0.95rem] text-tinta-suave">Aún no tienes Spaces. Aquí aparecerá tu n8n.</p>
+                <p className="mt-1 text-[0.95rem] text-tinta-suave">Aún no tienes servicios. Aquí aparecerá tu n8n.</p>
               )}
             </>
-          ) : hfExpirado ? (
-            <p className="text-[0.95rem] text-tinta-suave">El permiso de Hugging Face venció. Vuelve a conectarlo; tu n8n sigue intacto.</p>
           ) : (
-            <p className="text-[0.95rem] text-tinta-suave">
-              Aquí corre tu n8n, en un “Space” gratuito. Si no tienes cuenta, puedes crearla al conectar.
-            </p>
+            <ConectarRender expirado={renderExpirado} alConectar={alCambiar} />
           )}
         </Cuenta>
 
@@ -245,6 +242,88 @@ export function TarjetasCuentas({
         </Cuenta>
       </div>
     </div>
+  );
+}
+
+/** Formulario para pegar la API key de Render (Render no ofrece OAuth). */
+function ConectarRender({ expirado, alConectar }: { expirado: boolean; alConectar: () => void }) {
+  const [apiKey, setApiKey] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<RespuestaError | null>(null);
+
+  async function conectar(e: FormEvent) {
+    e.preventDefault();
+    const clave = apiKey.trim();
+    if (!clave) return;
+    setEnviando(true);
+    setError(null);
+    const r = await pedir<{ ok: true }>("/api/conectar/render", { metodo: "POST", cuerpo: { apiKey: clave } });
+    setEnviando(false);
+    if (!r.ok) {
+      setError(r);
+      return;
+    }
+    setApiKey("");
+    alConectar();
+  }
+
+  return (
+    <form onSubmit={conectar} className="space-y-3 text-[0.95rem]">
+      {expirado ? (
+        <p role="alert" className="rounded-lg border border-margen/40 bg-margen-claro px-3 py-2 font-semibold">
+          Tu API key de Render ya no funciona (la borraste o venció). Pega una nueva; tu n8n sigue intacto.
+        </p>
+      ) : (
+        <p className="text-tinta-suave">Aquí corre tu n8n, en un servicio web gratuito.</p>
+      )}
+      <ol className="list-decimal space-y-1 pl-5 text-tinta-suave">
+        <li>
+          Entra a{" "}
+          <a href={URL_API_KEYS_RENDER} target="_blank" rel="noopener noreferrer" className="font-semibold text-libro-oscuro underline underline-offset-2">
+            Render → Account Settings → API Keys
+          </a>
+          .
+        </li>
+        <li>
+          Da clic en <strong className="text-tinta">Create API key</strong>, elige tu workspace y el permiso{" "}
+          <strong className="text-tinta">All</strong>.
+        </li>
+        <li>Copia la clave (solo se muestra una vez) y pégala aquí.</li>
+      </ol>
+      <div>
+        <label htmlFor="render-api-key" className="mb-1 block font-semibold">
+          API key de Render
+        </label>
+        <input
+          id="render-api-key"
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="rnd_…"
+          value={apiKey}
+          onChange={(e) => setApiKey(e.target.value)}
+          className="campo font-mono text-sm"
+          aria-describedby="render-api-key-nota"
+          required
+        />
+        <p id="render-api-key-nota" className="mt-1 text-sm text-tinta-suave">
+          Se guarda cifrada solo en este dispositivo (cookie) y nunca en servidores de 4n4.
+        </p>
+      </div>
+      {error ? <MensajeError error={error} /> : null}
+      <button type="submit" className="boton boton-primario w-full" disabled={!apiKey.trim() || enviando}>
+        {enviando ? <Girando /> : null}
+        Conectar
+      </button>
+      <p className="text-sm text-tinta-suave">
+        ¿No tienes cuenta?{" "}
+        <a href="https://dashboard.render.com/register" target="_blank" rel="noopener noreferrer" className="font-semibold text-libro-oscuro underline underline-offset-2">
+          Crea una gratis en Render
+        </a>{" "}
+        con <strong className="text-tinta">Sign in with GitHub</strong> o <strong className="text-tinta">Google</strong>. El plan
+        gratuito no necesita tarjeta; si Render te la pide, es solo para verificar tu identidad.
+      </p>
+    </form>
   );
 }
 

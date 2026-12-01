@@ -1,33 +1,38 @@
-// 4n4 Cloud — bootstrap del Space (solo módulos integrados de Node, sin dependencias npm).
+// 4n4 Cloud — preparación del motor ANTES de arrancar n8n (solo módulos integrados de Node).
 //
-// 1. Espera a que n8n esté listo (GET /healthz/readiness = 200: BD conectada, migraciones
-//    aplicadas y servidor completo; si no existe, usa /healthz).
-// 2. Si N4_PRECARGA != "0": importa los flujos del paquete cuyo ID fijo aún no existe.
-// 3. Importa/actualiza las credenciales de las claves opcionales presentes (IDs fijos).
-// 4. Latido cada 6 h: GET https://$SPACE_HOST/healthz.
+// Lo llama entrypoint.sh cuando N4_PRECARGA != "0" o N4_SYNC_CREDENCIALES != "0".
+// Corre el CLI de n8n de forma SECUENCIAL (un proceso a la vez, sin el servidor) para
+// caber en los 512 MB del plan Free de Render, y al terminar sale; luego entrypoint.sh
+// hace exec de n8n. Mientras trabaja sirve en $PORT una página "Preparando…" para que
+// Render detecte el puerto abierto; /healthz responde 503 (aún no está listo).
 //
-// Comportamiento verificado en el código de n8n@2.49.9 (npm):
-//  - `n8n list:workflow --onlyId` imprime un ID por línea (logger.info) y sale con 0/1.
-//  - `n8n import:workflow` conserva el "id" del JSON y hace upsert (sobrescribe si ya existe),
-//    por eso aquí solo se importan los que faltan. Sin --userId/--projectId asigna al
-//    proyecto personal del owner (que n8n crea al iniciar con N8N_INSTANCE_OWNER_*).
-//    Siempre los deja inactivos (--activeState=false por defecto).
-//  - `n8n import:credentials` espera un ARREGLO; si "data" es un objeto lo cifra con
-//    N8N_ENCRYPTION_KEY; hace upsert por "id".
-//  - Los comandos CLI corren migrate() al iniciar; por eso se ejecutan solo después de que
-//    el proceso principal reporta migraciones completas (readiness).
+//  1. Si N4_PRECARGA != "0": `n8n list:workflow --onlyId` y `n8n import:workflow` solo
+//     de los flujos del paquete cuyo ID fijo aún no existe (no sobrescribe cambios).
+//  2. Si N4_SYNC_CREDENCIALES != "0" y hay claves: `n8n import:credentials` (upsert por ID).
+//
+// Comportamiento verificado en el código de n8n@2.49.9 (npm, dist/):
+//  - Todo comando del CLI corre las migraciones al iniciar (BaseCommand.init → migrate()),
+//    así que funciona con una base de datos vacía. La migración CreateUserManagement crea
+//    un usuario "cascarón" con rol global:owner y CreateProject le crea su proyecto personal.
+//  - `import:workflow` / `import:credentials` sin --userId/--projectId asignan al proyecto
+//    personal del usuario con rol global:owner (ese cascarón). Al arrancar, `n8n start` con
+//    N8N_INSTANCE_OWNER_MANAGED_BY_ENV=true llama a OwnershipService.setupOwner, que
+//    ACTUALIZA ese mismo usuario (correo, nombre, hash) en lugar de crear otro: los flujos
+//    y credenciales quedan del dueño configurado.
+//  - `list:workflow --onlyId` imprime un ID por línea (logger.info).
+//  - `import:workflow` conserva el "id" del JSON y hace upsert; los deja inactivos.
+//  - `import:credentials` espera un ARREGLO; si "data" es un objeto lo cifra con
+//    N8N_ENCRYPTION_KEY (sin la rotación de llaves experimental no depende de la BD).
 
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 
-const PUERTO = Number(process.env.N8N_PORT || 5678);
-const BASE_LOCAL = `http://127.0.0.1:${PUERTO}`;
+const PUERTO = Number(process.env.PORT || process.env.N8N_PORT || 5678);
 const DIR_FLUJOS = "/opt/n4/workflows";
-const ESPERA_MAX_MS = 10 * 60 * 1000;
-const LATIDO_MS = 6 * 60 * 60 * 1000;
-const CLI_TIMEOUT_MS = 5 * 60 * 1000;
+const CLI_TIMEOUT_MS = 6 * 60 * 1000;
 
 // Deben coincidir con lib/paquetes.ts → ID_CREDENCIAL
 const CREDENCIALES = [
@@ -55,45 +60,60 @@ const CREDENCIALES = [
 ];
 
 const log = (msg) => console.log(`[4n4] ${msg}`);
-const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Valores que nunca deben aparecer en los registros
-const SECRETOS = CREDENCIALES.map((c) => (process.env[c.env] || "").trim()).filter((v) => v.length >= 4);
+const SECRETOS = [
+  ...CREDENCIALES.map((c) => process.env[c.env]),
+  process.env.DB_POSTGRESDB_PASSWORD,
+  process.env.N8N_ENCRYPTION_KEY,
+]
+  .map((v) => (v || "").trim())
+  .filter((v) => v.length >= 4);
 const ocultar = (texto) => SECRETOS.reduce((t, s) => t.split(s).join("***"), String(texto));
 
-async function obtener(url, timeoutMs = 10000) {
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, { signal: ctrl.signal, cache: "no-store" });
-    await res.arrayBuffer().catch(() => {});
-    return res.status;
-  } finally {
-    clearTimeout(t);
-  }
+// ── Página "Preparando…" mientras corre el CLI ──
+const PAGINA = `<!DOCTYPE html>
+<html lang="es-MX"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="15">
+<title>4n4 Cloud · Preparando n8n</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0}
+main{max-width:520px;margin:24px;padding:32px;border-radius:16px;background:#1e293b}h1{margin:0 0 12px;font-size:1.5rem}p{line-height:1.6}</style>
+</head><body><main><h1>Preparando tu n8n…</h1>
+<p>Estamos cargando los flujos de ejemplo y tus credenciales. Esta página se actualiza sola; tarda de 1 a 5 minutos.</p>
+</main></body></html>`;
+
+function abrirPaginaDeEspera() {
+  return new Promise((resolve) => {
+    const servidor = http.createServer((req, res) => {
+      const ruta = (req.url || "/").split("?")[0];
+      if (ruta.startsWith("/healthz")) {
+        res.writeHead(503, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+        res.end(JSON.stringify({ status: "preparando" }));
+        return;
+      }
+      res.writeHead(503, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "retry-after": "15" });
+      res.end(req.method === "HEAD" ? undefined : PAGINA);
+    });
+    servidor.on("error", (e) => {
+      log(`No pude abrir la página de espera en el puerto ${PUERTO} (${e.code || e.message}); sigo sin ella.`);
+      resolve(null);
+    });
+    servidor.listen(PUERTO, "0.0.0.0", () => resolve(servidor));
+  });
 }
 
-async function esperarN8n() {
-  const inicio = Date.now();
-  let avisado = false;
-  while (Date.now() - inicio < ESPERA_MAX_MS) {
-    try {
-      const estado = await obtener(`${BASE_LOCAL}/healthz/readiness`, 5000);
-      if (estado === 200) return true;
-      if (estado === 404 && (await obtener(`${BASE_LOCAL}/healthz`, 5000)) === 200) return true;
-    } catch {
-      // n8n aún no escucha
-    }
-    if (!avisado && Date.now() - inicio > 60000) {
-      log("n8n sigue arrancando (migraciones de base de datos la primera vez); sigo esperando…");
-      avisado = true;
-    }
-    await esperar(5000);
-  }
-  return false;
+function cerrarPaginaDeEspera(servidor) {
+  if (!servidor) return Promise.resolve();
+  return new Promise((resolve) => {
+    servidor.close(() => resolve());
+    servidor.closeAllConnections?.();
+    setTimeout(resolve, 3000).unref();
+  });
 }
 
 /** Ejecuta el CLI de n8n. Devuelve { codigo, salida } con la salida ya sin secretos. */
+let hijoActual = null;
 function n8nCli(args) {
   return new Promise((resolve) => {
     const env = { ...process.env, N8N_LOG_LEVEL: "info", N8N_LOG_OUTPUT: "console" };
@@ -106,6 +126,7 @@ function n8nCli(args) {
       resolve({ codigo: -1, salida: ocultar(e?.message || e) });
       return;
     }
+    hijoActual = hijo;
     const juntar = (d) => {
       salida += d.toString();
       if (salida.length > 200000) salida = salida.slice(-100000);
@@ -118,10 +139,12 @@ function n8nCli(args) {
     }, CLI_TIMEOUT_MS);
     hijo.on("error", (e) => {
       clearTimeout(t);
+      hijoActual = null;
       resolve({ codigo: -1, salida: ocultar(salida + "\n" + (e?.message || e)) });
     });
     hijo.on("close", (codigo) => {
       clearTimeout(t);
+      hijoActual = null;
       resolve({ codigo: codigo ?? -1, salida: ocultar(salida) });
     });
   });
@@ -169,6 +192,7 @@ async function precargarFlujos() {
   }
 
   // ¿Cuáles existen ya? (si esto falla NO importamos: el import sobrescribiría cambios del usuario)
+  log("Consultando los flujos existentes (la primera vez también crea las tablas; puede tardar)…");
   const lista = await n8nCli(["list:workflow", "--onlyId"]);
   if (lista.codigo !== 0) {
     log(`No pude consultar los flujos existentes (código ${lista.codigo}); no importo nada para no sobrescribir. Detalle: ${colaDeSalida(lista.salida)}`);
@@ -229,54 +253,47 @@ async function importarCredenciales() {
   }
 }
 
-function iniciarLatido() {
-  const host = (process.env.SPACE_HOST || "").trim();
-  if (!host) {
-    log("SPACE_HOST vacío; no inicio el latido.");
-    return;
-  }
-  const url = `https://${host}/healthz`;
-  log(`Latido activo: GET ${url} cada 6 horas.`);
-  setInterval(async () => {
-    try {
-      const estado = await obtener(url, 30000);
-      log(`Latido: ${url} respondió ${estado}.`);
-    } catch (e) {
-      log(`Latido: sin respuesta de ${url} (${e?.name === "AbortError" ? "tiempo agotado" : e?.message || e}).`);
-    }
-  }, LATIDO_MS);
+let servidor = null;
+
+async function salirPorSenal(senal) {
+  log(`Recibí ${senal}; detengo la preparación.`);
+  try {
+    hijoActual?.kill("SIGTERM");
+  } catch {}
+  await cerrarPaginaDeEspera(servidor);
+  process.exit(0);
 }
+process.on("SIGTERM", () => salirPorSenal("SIGTERM"));
+process.on("SIGINT", () => salirPorSenal("SIGINT"));
 
 async function main() {
-  log("Bootstrap: esperando a que n8n esté listo…");
-  const listo = await esperarN8n();
-  if (!listo) {
-    log("n8n no estuvo listo en 10 minutos; omito la precarga y las credenciales.");
-  } else {
-    log("n8n está listo.");
-    if ((process.env.N4_PRECARGA ?? "1").trim() !== "0") {
-      try {
-        await precargarFlujos();
-      } catch (e) {
-        log(`Error en la precarga de flujos: ${ocultar(e?.message || e)}`);
-      }
-    } else {
-      log("N4_PRECARGA=0: no se precargan flujos.");
+  const inicio = Date.now();
+  servidor = await abrirPaginaDeEspera();
+
+  if ((process.env.N4_PRECARGA ?? "1").trim() !== "0") {
+    try {
+      await precargarFlujos();
+    } catch (e) {
+      log(`Error en la precarga de flujos: ${ocultar(e?.message || e)}`);
     }
+  } else {
+    log("N4_PRECARGA=0: no se precargan flujos.");
+  }
+
+  if ((process.env.N4_SYNC_CREDENCIALES ?? "0").trim() !== "0") {
     try {
       await importarCredenciales();
     } catch (e) {
       log(`Error al importar credenciales: ${ocultar(e?.message || e)}`);
     }
-    log("Bootstrap terminado.");
+  } else {
+    log("N4_SYNC_CREDENCIALES=0: no toco las credenciales.");
   }
-  iniciarLatido();
+
+  await cerrarPaginaDeEspera(servidor);
+  log(`Preparación terminada en ${Math.round((Date.now() - inicio) / 1000)} s; arranco n8n.`);
 }
 
-process.on("SIGTERM", () => process.exit(0));
-process.on("SIGINT", () => process.exit(0));
-
-main().catch((e) => {
-  log(`Error inesperado en el bootstrap: ${ocultar(e?.message || e)}`);
-  iniciarLatido();
-});
+main()
+  .catch((e) => log(`Error inesperado en la preparación: ${ocultar(e?.message || e)}`))
+  .finally(() => process.exit(0));

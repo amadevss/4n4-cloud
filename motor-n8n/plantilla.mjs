@@ -1,8 +1,8 @@
-// 4n4 Cloud — página informativa del Space plantilla (sin base de datos configurada).
+// 4n4 Cloud — página informativa del motor sin base de datos configurada (modo plantilla).
 // Solo usa módulos integrados de Node.
 import http from "node:http";
 
-const PUERTO = Number(process.env.N8N_PORT || 5678);
+const PUERTO = Number(process.env.PORT || process.env.N8N_PORT || 5678);
 
 const PAGINA = `<!DOCTYPE html>
 <html lang="es-MX">
@@ -26,9 +26,9 @@ const PAGINA = `<!DOCTYPE html>
 <body>
 <main>
   <h1>Esta es la plantilla de 4n4 Cloud</h1>
-  <p>Este Space todavía no tiene una base de datos configurada, por eso n8n no está encendido aquí.</p>
-  <p><strong>Instálala desde la app de 4n4 Cloud</strong>: la app crea tu propia copia de este Space en tu cuenta de Hugging Face, la conecta a tu proyecto de Supabase y te deja n8n listo con los flujos de ejemplo.</p>
-  <p>Si prefieres configurarlo a mano, revisa el archivo <code>README.md</code> de este Space.</p>
+  <p>Este servicio todavía no tiene una base de datos configurada, por eso n8n no está encendido aquí.</p>
+  <p><strong>Instálalo desde la app de 4n4 Cloud</strong>: la app crea tu servicio de n8n en tu cuenta de Render, lo conecta a tu proyecto de Supabase y te deja n8n listo con los flujos de ejemplo.</p>
+  <p>Si prefieres configurarlo a mano, revisa <code>motor-n8n/README.md</code> en el repositorio de 4n4 Cloud.</p>
   <small>Ing. Bryan Oliveros Pérez · @ingbryanoliveros · bryanoliveros.com</small>
 </main>
 </body>

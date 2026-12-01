@@ -45,11 +45,10 @@ export async function requireSesion(): Promise<UsuarioGoogle> {
 /* ───────────── Cookies cifradas (JWE, httpOnly) ───────────── */
 
 export const COOKIE = {
-  hf: "n4_hf",
+  render: "n4_render",
   supabase: "n4_sb",
   claves: "n4_claves",
   tmp: "n4_tmp",
-  oauthHf: "n4_oauth_hf",
   oauthSupabase: "n4_oauth_sb",
 } as const;
 
@@ -57,12 +56,11 @@ export type NombreCookie = (typeof COOKIE)[keyof typeof COOKIE];
 
 const TREINTA_DIAS = 60 * 60 * 24 * 30;
 const DURACION: Record<NombreCookie, number> = {
-  n4_hf: TREINTA_DIAS,
+  n4_render: TREINTA_DIAS,
   n4_sb: TREINTA_DIAS,
   n4_claves: TREINTA_DIAS,
   n4_tmp: 60 * 60, // 1 h
-  n4_oauth_hf: 60 * 10, // PKCE/state: 10 min
-  n4_oauth_sb: 60 * 10,
+  n4_oauth_sb: 60 * 10, // PKCE/state: 10 min
 };
 
 function opcionesCookie(nombre: NombreCookie) {
@@ -97,13 +95,11 @@ export async function borrarCookie(nombre: NombreCookie): Promise<void> {
 
 /* ───────────── Formas de las cookies ───────────── */
 
-export interface CookieHf {
-  accessToken: string;
-  /** epoch ms */
-  expiresAt?: number;
-  refreshToken?: string;
-  username: string;
-  avatar?: string;
+/** API key de Render pegada por el usuario + workspace elegido. */
+export interface CookieRender {
+  apiKey: string;
+  ownerId: string;
+  nombre?: string;
 }
 
 export interface CookieSupabase {

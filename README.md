@@ -1,7 +1,7 @@
 # 4n4 Cloud
 
 **n8n gratis, en tus propias cuentas, en un clic.**
-Panel e instalador que deja a cada persona su propio [n8n](https://n8n.io) corriendo en **su** cuenta de Hugging Face (Space Docker gratuito) con la base de datos en **su** proyecto de Supabase, y con los flujos de ejemplo de la capacitación ya cargados. Pensado para usuarios no técnicos (p. ej. contadores de un despacho).
+Panel e instalador que deja a cada persona su propio [n8n](https://n8n.io) corriendo en **su** cuenta de Render (web service gratuito) con la base de datos en **su** proyecto de Supabase, y con los flujos de ejemplo de la capacitación ya cargados. Pensado para usuarios no técnicos (p. ej. contadores de un despacho).
 
 Ing. Bryan Oliveros Pérez · @ingbryanoliveros · [bryanoliveros.com](https://bryanoliveros.com)
 
@@ -14,29 +14,30 @@ Ing. Bryan Oliveros Pérez · @ingbryanoliveros · [bryanoliveros.com](https://b
 ```mermaid
 flowchart LR
   U[Usuario<br/>navegador] -- Google login --> A[4n4 Cloud<br/>Next.js en Vercel<br/>sin base de datos]
-  A -- OAuth manage-repos --> HF[(Hugging Face<br/>cuenta del usuario)]
+  A -- API key del usuario --> R[(Render<br/>cuenta del usuario)]
   A -- OAuth Management API --> SB[(Supabase<br/>cuenta del usuario)]
-  HF --> S[Space usuario/4n4-n8n<br/>n8nio/n8n:2.49.9]
+  R --> S[Web service 4n4-n8n<br/>plan Free · n8nio/n8n:2.49.9]
+  G[Repo público GitHub<br/>motor-n8n/] -. build Docker .-> S
   S -- Postgres pooler 5432<br/>esquema n8n --> SB
-  A -. duplica .-> T[Space plantilla pública<br/>N4_TEMPLATE_SPACE]
-  T -. copia .-> S
   U -- iframe / pestaña nueva --> S
 ```
 
-1. El usuario entra con Google y conecta Hugging Face y Supabase (OAuth).
+1. El usuario entra con Google, pega su **API key de Render** y conecta Supabase (OAuth).
 2. La app crea (o reutiliza) el proyecto `4n4-n8n` en Supabase y prepara los esquemas `n8n` y `n4`.
-3. Duplica el Space plantilla en `usuario/4n4-n8n` con los secretos (base de datos, llave de cifrado, cuenta de propietario).
-4. El Space arranca n8n, importa los flujos del paquete (`kgf`) y hace un latido cada 6 h para no dormirse.
+3. Crea en Render el web service `4n4-n8n` (plan Free, Docker) que se construye desde `motor-n8n/` de este repo público, con las variables (base de datos, llave de cifrado, cuenta de propietario).
+4. El motor importa los flujos del paquete (`kgf`) **antes** de arrancar n8n, luego arranca n8n y hace un latido cada 10 min para que Render no lo duerma.
 5. El panel muestra estado, métricas, claves de IA opcionales, avances y respaldo.
+
+> Antes se usaban Spaces Docker de Hugging Face; HF dejó de permitirlos en el plan gratuito (requieren PRO), por eso el motor corre ahora en Render.
 
 ### Sin base de datos propia
 
 4n4 Cloud **no guarda nada** en un servidor del administrador:
 
-- Tokens y claves → cookies **cifradas** (JWE con `AUTH_SECRET`) en el navegador del usuario.
+- Tokens, API key de Render y claves → cookies **cifradas** (JWE con `AUTH_SECRET`) en el navegador del usuario.
 - Estado no secreto → `localStorage`.
 - Flujos, credenciales y una copia del estado → **Supabase del usuario** (`n8n.*`, `n4.estado`).
-- Configuración de n8n → secretos del **Space del usuario**.
+- Configuración de n8n → variables del **servicio de Render del usuario**.
 
 Si la app desaparece, cada n8n sigue funcionando en su cuenta. Detalle en [docs/CONTRATO.md](docs/CONTRATO.md).
 
@@ -54,7 +55,7 @@ components/          Interfaz
 lib/                 Tipos compartidos (tipos.ts), paquetes de flujos (paquetes.ts), utilidades
 auth.ts, proxy.ts    Auth.js (Google) y proxy de Next 16
 public/descargas/    4n4-windows.zip (generado, se sube al repo)
-space/               Imagen Docker del Space plantilla (n8n + arranque + flujos)
+motor-n8n/           Imagen Docker del motor que Render construye (n8n + arranque + flujos)
   workflows/kgf/     Flujos de ejemplo con IDs fijos (deben coincidir con lib/paquetes.ts)
 windows/             Instalador local para Windows (.bat + PowerShell)
 scripts/             empaquetar-windows.mjs
@@ -63,7 +64,7 @@ docs/                Contrato técnico y guías de despliegue
 
 ## Desarrollo local
 
-Requisitos: Node.js 20.9+ (recomendado 24 LTS) y cuentas de Google Cloud, Hugging Face y Supabase.
+Requisitos: Node.js 20.9+ (recomendado 24 LTS) y cuentas de Google Cloud, Render y Supabase.
 
 ```bash
 npm install
@@ -72,9 +73,9 @@ npx auth secret                 # genera AUTH_SECRET
 npm run dev                     # http://localhost:3000
 ```
 
-En desarrollo `N4_APP_URL=http://localhost:3000` y registra también las URIs `http://localhost:3000/...` en cada proveedor. Ojo: el n8n del Space solo permite mostrarse dentro de un iframe de `N4_APP_URL`; si el Space se creó desde producción, ábrelo en pestaña nueva cuando pruebes en local.
+En desarrollo `N4_APP_URL=http://localhost:3000` y registra también las URIs `http://localhost:3000/...` en cada proveedor. Ojo: el n8n del usuario solo permite mostrarse dentro de un iframe de `N4_APP_URL`; si el servicio se creó desde producción, ábrelo en pestaña nueva cuando pruebes en local.
 
-Regenerar el ZIP de Windows tras cambiar `windows/` o `space/workflows/`:
+Regenerar el ZIP de Windows tras cambiar `windows/` o `motor-n8n/workflows/`:
 
 ```bash
 node scripts/empaquetar-windows.mjs
@@ -83,23 +84,23 @@ node scripts/empaquetar-windows.mjs
 ## Despliegue (resumen)
 
 1. **Google OAuth** → `AUTH_GOOGLE_ID/SECRET` — [docs/01-google-oauth.md](docs/01-google-oauth.md)
-2. **Hugging Face OAuth + Space plantilla** → `HF_CLIENT_ID/SECRET`, `N4_TEMPLATE_SPACE` — [docs/02-huggingface-oauth.md](docs/02-huggingface-oauth.md)
+2. **Render** (sin OAuth: cada usuario pega su API key; opcionales `N4_REPO_URL`, `N4_REPO_RAMA`, `N4_RENDER_REGION`) — [docs/02-render.md](docs/02-render.md)
 3. **Supabase OAuth** → `SUPABASE_OAUTH_CLIENT_ID/SECRET` — [docs/03-supabase-oauth.md](docs/03-supabase-oauth.md)
 4. **Vercel**: variables, dominio y URIs de redirección finales — [docs/04-vercel.md](docs/04-vercel.md)
 5. Lo que ve el usuario y solución de problemas — [docs/05-flujo-del-usuario.md](docs/05-flujo-del-usuario.md)
 6. Privacidad, licencia de n8n y marcas — [docs/06-privacidad-y-licencias.md](docs/06-privacidad-y-licencias.md)
+7. Qué falta probar con cuentas reales — [docs/07-pendientes-de-prueba.md](docs/07-pendientes-de-prueba.md)
 
 URIs de redirección a registrar (sin "/" final en `N4_APP_URL`):
 
 ```
 ${N4_APP_URL}/api/auth/callback/google
-${N4_APP_URL}/api/conectar/hf/callback
 ${N4_APP_URL}/api/conectar/supabase/callback
 ```
 
 ## Agregar un paquete de flujos para otro cliente
 
-1. Crea `space/workflows/<paquete>/*.json` con `id` fijo de 16 caracteres en cada flujo.
+1. Crea `motor-n8n/workflows/<paquete>/*.json` con `id` fijo de 16 caracteres en cada flujo.
 2. Agrega el paquete en `lib/paquetes.ts` con los mismos IDs.
-3. Vuelve a publicar el Space plantilla y usa `N4_WORKFLOW_PACK=<paquete>`.
+3. Haz push al repo público (Render construye desde ahí) y usa `N4_WORKFLOW_PACK=<paquete>`. Los servicios ya creados reciben los flujos en su siguiente deploy (p. ej. **Restaurar ejemplos**).
 4. Para el ZIP de Windows: `node scripts/empaquetar-windows.mjs <paquete>` (el instalador usa la carpeta `flujos\kgf`; ajusta `$PAQUETE` en `windows/*.ps1` si cambias de paquete).

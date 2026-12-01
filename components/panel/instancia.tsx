@@ -4,21 +4,29 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import type { EstadoInstanciaResp, InstanciaInfo, RespuestaError } from "@/lib/tipos";
 import { pedir } from "@/lib/cliente/api";
-import { estadoSupabase, etapaSpace, numero, reglasContrasena } from "@/lib/cliente/formato";
+import {
+  ETAPAS_ACTUALIZANDO,
+  ETAPAS_DORMIDAS,
+  estadoSupabase,
+  etapaServicio,
+  numero,
+  reglasContrasena,
+  urlServicioRender,
+} from "@/lib/cliente/formato";
 import { Dialogo, Estado, Girando, MensajeError } from "@/components/ui";
 
 type Accion = "despertar" | "reiniciar" | "restaurar-ejemplos";
 
 const TEXTO_ACCION: Record<Accion, { hecho: string; confirmar?: string }> = {
-  despertar: { hecho: "Despertando tu n8n. Tarda de 1 a 3 minutos; esta tarjeta se actualiza sola." },
+  despertar: { hecho: "Despertando tu n8n. Tarda alrededor de 1 minuto (más si la base de datos estaba en pausa); esta tarjeta se actualiza sola." },
   reiniciar: {
-    hecho: "Reiniciando tu n8n. Vuelve en 1 a 3 minutos.",
+    hecho: "Reiniciando tu n8n. Vuelve en 1 a 2 minutos.",
     confirmar: "¿Reiniciar tu n8n? Si tienes el editor abierto, guarda tus cambios antes.",
   },
   "restaurar-ejemplos": {
-    hecho: "Listo. Los flujos de práctica que falten se volverán a importar cuando tu n8n reinicie.",
+    hecho: "Listo. Tu n8n se vuelve a desplegar (2 a 5 minutos) e importa los flujos de práctica que falten.",
     confirmar:
-      "Se volverán a importar los flujos de práctica que hayas borrado. Los que ya existen no se tocan. ¿Continuar?",
+      "Se volverán a importar los flujos de práctica que hayas borrado. Los que ya existen no se tocan. Tu n8n se volverá a desplegar (2 a 5 minutos). ¿Continuar?",
   },
 };
 
@@ -39,13 +47,15 @@ export function TarjetaInstancia({
   const [errorAccion, setErrorAccion] = useState<RespuestaError | null>(null);
   const [dialogo, setDialogo] = useState(false);
 
-  const url = estado?.space.url ?? info?.url;
-  const etapa = etapaSpace(estado?.space.etapa);
+  const url = estado?.servicio.url ?? info?.url;
+  const serviceId = estado?.servicio.id ?? info?.serviceId;
+  const etapa = etapaServicio(estado?.servicio.etapa);
   const sb = estadoSupabase(estado?.supabase.estado);
   const enLinea = Boolean(estado?.n8n?.enLinea);
   const dormido = estado
-    ? ["SLEEPING", "PAUSED", "STOPPED"].includes(estado.space.etapa) || estado.supabase.estado === "INACTIVE"
+    ? ETAPAS_DORMIDAS.includes(estado.servicio.etapa) || estado.supabase.estado === "INACTIVE"
     : false;
+  const actualizando = estado ? ETAPAS_ACTUALIZANDO.includes(estado.servicio.etapa) : false;
 
   async function ejecutar(accion: Accion) {
     const t = TEXTO_ACCION[accion];
@@ -69,7 +79,15 @@ export function TarjetaInstancia({
           <p className="flex items-center gap-2 text-lg">
             {estado ? (
               <Estado tono={enLinea ? "bien" : dormido ? "pausa" : etapa.tono === "mal" ? "mal" : "espera"}>
-                {enLinea ? "Tu n8n está en línea" : dormido ? "Tu n8n está dormido" : etapa.tono === "mal" ? "Tu n8n tiene un problema" : "Tu n8n está arrancando"}
+                {enLinea
+                  ? "Tu n8n está en línea"
+                  : dormido
+                    ? "Tu n8n está dormido"
+                    : etapa.tono === "mal"
+                      ? "Tu n8n tiene un problema"
+                      : actualizando
+                        ? "Tu n8n se está actualizando"
+                        : "Tu n8n está arrancando"}
               </Estado>
             ) : (
               <Estado tono="neutro">Consultando tu n8n…</Estado>
@@ -85,7 +103,7 @@ export function TarjetaInstancia({
 
           <dl className="mt-5 grid gap-x-8 gap-y-3 text-[0.95rem] sm:grid-cols-3">
             <div>
-              <dt className="text-tinta-suave">Programa (Hugging Face)</dt>
+              <dt className="text-tinta-suave">Programa (Render)</dt>
               <dd className="mt-0.5">{estado ? <Estado tono={etapa.tono}>{etapa.texto}</Estado> : "—"}</dd>
             </div>
             <div>
@@ -99,7 +117,20 @@ export function TarjetaInstancia({
           </dl>
           {dormido ? (
             <p className="mt-4 rounded-lg bg-marcador-claro px-4 py-2.5 text-[0.95rem]">
-              Las cuentas gratuitas se duermen cuando no se usan. Usa <strong>Despertar</strong> y espera un par de minutos.
+              Las cuentas gratuitas se duermen cuando no se usan. Usa <strong>Despertar</strong> y espera alrededor de un
+              minuto (unos más si la base de datos de Supabase estaba en pausa).
+            </p>
+          ) : actualizando && !enLinea ? (
+            <p className="mt-4 rounded-lg bg-marcador-claro px-4 py-2.5 text-[0.95rem]">
+              Render está {estado?.servicio.etapa === "CONSTRUYENDO" ? "construyendo" : "desplegando"} tu n8n. Suele tardar de 2 a 5
+              minutos (la primera vez, hasta 10); esta tarjeta se actualiza sola.
+            </p>
+          ) : etapa.tono === "mal" ? (
+            <p className="mt-4 rounded-lg bg-margen-claro px-4 py-2.5 text-[0.95rem]">
+              Revisa los registros (Logs) de tu servicio en Render para ver qué pasó y prueba <strong>Reiniciar</strong>.{" "}
+              <a href={urlServicioRender(serviceId)} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-2">
+                Ver en Render
+              </a>
             </p>
           ) : null}
         </div>
@@ -111,6 +142,11 @@ export function TarjetaInstancia({
           {url ? (
             <a href={url} target="_blank" rel="noopener noreferrer" className="boton boton-secundario">
               Abrir en pestaña nueva
+            </a>
+          ) : null}
+          {serviceId ? (
+            <a href={urlServicioRender(serviceId)} target="_blank" rel="noopener noreferrer" className="boton boton-texto">
+              Ver en Render
             </a>
           ) : null}
         </div>
@@ -139,6 +175,10 @@ export function TarjetaInstancia({
         <button type="button" className="boton boton-texto ml-auto text-sm" onClick={alActualizar}>
           Actualizar estado
         </button>
+        <p className="w-full text-sm text-tinta-suave">
+          Cambiar la contraseña, guardar claves o restaurar ejemplos vuelve a desplegar tu n8n en Render: queda sin servicio
+          de 2 a 5 minutos.
+        </p>
       </div>
 
       <DialogoContrasena
@@ -146,7 +186,7 @@ export function TarjetaInstancia({
         alCerrar={() => setDialogo(false)}
         alGuardar={() => {
           setDialogo(false);
-          avisar("Contraseña cambiada. Tu n8n se reinicia; úsala para entrar en unos minutos.");
+          avisar("Contraseña cambiada. Tu n8n se vuelve a desplegar; úsala para entrar en 2 a 5 minutos.");
           alActualizar();
         }}
       />
@@ -256,7 +296,8 @@ function DialogoContrasena({
     <Dialogo abierto={abierto} alCerrar={cerrar} titulo="Cambiar contraseña de n8n">
       <form onSubmit={guardar} className="space-y-4">
         <p className="text-[0.95rem] text-tinta-suave">
-          Es la contraseña con la que entras al editor de n8n. Tu n8n se reiniciará para aplicarla.
+          Es la contraseña con la que entras al editor de n8n. Para aplicarla, tu n8n se vuelve a desplegar en Render (2 a 5
+          minutos sin servicio).
         </p>
         <CampoContrasena id="nueva" etiqueta="Nueva contraseña" valor={contrasena} alCambiar={setContrasena} />
         <ReglasContrasena contrasena={contrasena} />

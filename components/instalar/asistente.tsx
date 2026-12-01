@@ -2,18 +2,18 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { CuentasResp, EtapaSpace, PasoInstalacion, RespuestaError } from "@/lib/tipos";
+import type { CuentasResp, EtapaServicio, PasoInstalacion, RespuestaError } from "@/lib/tipos";
 import { PAQUETES, PAQUETE_POR_DEFECTO } from "@/lib/paquetes";
 import { esperar, pedir } from "@/lib/cliente/api";
 import { actualizarEstado, subirClave } from "@/lib/cliente/estado";
-import { estadoSupabase, etapaSpace, reglasContrasena } from "@/lib/cliente/formato";
+import { estadoSupabase, etapaServicio, reglasContrasena, urlServicioRender } from "@/lib/cliente/formato";
 import { Cargando, Girando, MensajeError } from "@/components/ui";
 import { CampoContrasena, ReglasContrasena } from "@/components/panel/instancia";
 
 type PasoActivo = Exclude<PasoInstalacion, "listo">;
 type EstadoPaso = "pendiente" | "en_curso" | "hecho" | "error";
 
-const ORDEN: PasoActivo[] = ["crear_supabase", "esperar_supabase", "preparar_bd", "crear_space", "esperar_space"];
+const ORDEN: PasoActivo[] = ["crear_supabase", "esperar_supabase", "preparar_bd", "crear_servicio", "esperar_servicio"];
 
 const TEXTO_PASO: Record<PasoActivo, { titulo: string; explicacion: string }> = {
   crear_supabase: {
@@ -28,24 +28,44 @@ const TEXTO_PASO: Record<PasoActivo, { titulo: string; explicacion: string }> = 
     titulo: "Preparar el espacio para tus flujos",
     explicacion: "Creamos las tablas de n8n y guardamos una llave de cifrado que solo vive en tu base de datos.",
   },
-  crear_space: {
-    titulo: "Copiar n8n a tu Hugging Face",
-    explicacion: "Creamos tu Space con su configuración. Tu contraseña viaja cifrada; nadie más la puede leer.",
+  crear_servicio: {
+    titulo: "Crear tu n8n en Render",
+    explicacion: "Creamos un servicio web gratuito llamado 4n4-n8n con su configuración. Tu contraseña viaja cifrada; nadie más la puede leer.",
   },
-  esperar_space: {
-    titulo: "Encender tu n8n y cargar los 7 flujos",
-    explicacion: "Hugging Face construye y arranca tu n8n. Es el paso más largo: de 3 a 10 minutos. Puedes dejar esta pestaña abierta.",
+  esperar_servicio: {
+    titulo: "Construir tu n8n y cargar los 7 flujos",
+    explicacion: "Render construye y arranca tu n8n. Es el paso más largo: la primera vez tarda de 5 a 10 minutos. Puedes dejar esta pestaña abierta.",
   },
 };
 
+/** Mensaje amable por etapa del servicio mientras esperamos. */
+const DETALLE_ETAPA: Record<EtapaServicio, string> = {
+  CREANDO: "Render está apartando tu servicio…",
+  CONSTRUYENDO: "Construyendo tu n8n (la primera vez tarda 5–10 min)…",
+  DESPLEGANDO: "Casi listo: Render está encendiendo tu n8n…",
+  EN_LINEA: "n8n ya está encendido y está cargando tus 7 flujos de práctica…",
+  DORMIDO: "Tu n8n está despertando (alrededor de 1 min)…",
+  SUSPENDIDO: "Tu servicio está suspendido en Render. Reanudándolo…",
+  ERROR_CONSTRUCCION: "Render tuvo un problema al construir tu n8n…",
+  ERROR: "Tu n8n se detuvo por un error. Revisando…",
+  DESCONOCIDO: "Esperando noticias de Render…",
+};
+
 const MAX_SUPABASE_MS = 6 * 60_000;
-const MAX_SPACE_MS = 12 * 60_000;
+const MAX_SERVICIO_MS = 15 * 60_000;
+const INTERVALO_SERVICIO_MS = 10_000;
 /** Espera extra (desde que n8n responde) a que se confirme la precarga de los flujos. */
 const MAX_PRECARGA_MS = 4 * 60_000;
-const ETAPAS_FALLIDAS: EtapaSpace[] = ["BUILD_ERROR", "RUNTIME_ERROR", "CONFIG_ERROR"];
+const ETAPAS_FALLIDAS: EtapaServicio[] = ["ERROR_CONSTRUCCION", "ERROR"];
 
 class FalloPaso extends Error {
-  constructor(public respuesta: RespuestaError) {
+  constructor(
+    public respuesta: RespuestaError,
+    /** Enlace al servicio en Render para revisar sus registros. */
+    public enlaceRender?: string,
+    /** Paso desde el que conviene reintentar (p. ej. volver a desplegar tras un error de construcción). */
+    public reintentarDesde?: PasoActivo,
+  ) {
     super(respuesta.error);
   }
 }
@@ -77,8 +97,9 @@ export function Asistente({ email }: { email: string }) {
   const [error, setError] = useState<RespuestaError | null>(null);
   const [inicioPaso, setInicioPaso] = useState(0);
   const [ahora, setAhora] = useState(0);
-  const [resultado, setResultado] = useState<{ url: string; notaPrecarga: boolean } | null>(null);
-  const datos = useRef<{ ref?: string; spaceId?: string; url?: string; reutilizado?: boolean; notaPrecarga?: boolean }>({});
+  const [falla, setFalla] = useState<{ enlaceRender?: string; reintentarDesde?: PasoActivo } | null>(null);
+  const [resultado, setResultado] = useState<{ url: string; serviceId: string; notaPrecarga: boolean } | null>(null);
+  const datos = useRef<{ ref?: string; serviceId?: string; url?: string; reutilizado?: boolean; notaPrecarga?: boolean }>({});
   const vivo = useRef(true);
 
   useEffect(() => {
@@ -154,9 +175,9 @@ export function Asistente({ email }: { email: string }) {
             await esperar(6000);
           }
         }
-        case "crear_space": {
+        case "crear_servicio": {
           for (let intento = 1; ; intento++) {
-            const r = await pedir<{ ok: true; spaceId: string; url: string }>("/api/instalar/space", {
+            const r = await pedir<{ ok: true; serviceId: string; url: string }>("/api/instalar/servicio", {
               metodo: "POST",
               cuerpo: {
                 ref: d.ref,
@@ -166,7 +187,7 @@ export function Asistente({ email }: { email: string }) {
               },
             });
             if (r.ok) {
-              d.spaceId = r.spaceId;
+              d.serviceId = r.serviceId;
               d.url = r.url;
               return;
             }
@@ -174,59 +195,68 @@ export function Asistente({ email }: { email: string }) {
             await esperar(5000);
           }
         }
-        case "esperar_space": {
+        case "esperar_servicio": {
           const inicio = Date.now();
+          const enlace = urlServicioRender(d.serviceId);
           let fallos = 0;
           let errores = 0;
           let primeraVezEnLinea = 0;
-          let precargaVista = false;
           while (vivo.current) {
-            const r = await pedir<{ ok: true; etapa: EtapaSpace; enLinea: boolean; precargaCompleta?: boolean }>(
-              `/api/instalar/space?spaceId=${encodeURIComponent(d.spaceId ?? "")}`,
+            const r = await pedir<{ ok: true; etapa: EtapaServicio; enLinea: boolean; url?: string; precargaCompleta?: boolean }>(
+              `/api/instalar/servicio?serviceId=${encodeURIComponent(d.serviceId ?? "")}`,
             );
             if (r.ok) {
               fallos = 0;
+              if (r.url) d.url = r.url;
               const precarga = r.precargaCompleta === true;
-              if (precarga) precargaVista = true;
-              if (r.etapa === "RUNNING" && r.enLinea && precarga) return;
+              if (r.etapa === "EN_LINEA" && r.enLinea && precarga) return;
               if (r.enLinea && !primeraVezEnLinea) primeraVezEnLinea = Date.now();
               // Sin confirmación de precarga: no esperar indefinidamente.
-              if (primeraVezEnLinea && !precargaVista && Date.now() - primeraVezEnLinea > MAX_PRECARGA_MS) {
+              if (primeraVezEnLinea && !precarga && Date.now() - primeraVezEnLinea > MAX_PRECARGA_MS) {
                 d.notaPrecarga = true;
                 return;
               }
-              if (precargaVista && !r.enLinea) {
-                setDetalle("Guardando tus flujos de ejemplo y reiniciando… (1–2 min)");
-                await esperar(8000);
-                if (Date.now() - inicio > MAX_SPACE_MS) {
-                  throw fallo("Tu n8n está tardando más de lo normal en reiniciar. Espera unos minutos y vuelve a intentar este paso.");
-                }
-                continue;
-              }
-              if (r.etapa === "RUNNING" && r.enLinea) {
-                setDetalle("n8n ya está encendido y está cargando tus 7 flujos de práctica…");
-                await esperar(8000);
-                continue;
+              if (r.etapa === "ERROR_CONSTRUCCION") {
+                throw new FalloPaso(
+                  {
+                    ok: false,
+                    error:
+                      "Render no pudo construir tu n8n. Revisa los registros (Logs) del servicio en Render y vuelve a intentarlo; reintentar lanza una construcción nueva.",
+                    codigo: "otro",
+                  },
+                  enlace,
+                  "crear_servicio",
+                );
               }
               if (ETAPAS_FALLIDAS.includes(r.etapa)) {
+                // Un error suelto puede ser un reinicio; dos seguidos ya no.
                 if (++errores >= 2) {
-                  throw fallo(
-                    `Tu n8n no pudo arrancar (${etapaSpace(r.etapa).texto}). Vuelve a intentar este paso; si se repite, revisa los registros del Space en Hugging Face.`,
+                  throw new FalloPaso(
+                    {
+                      ok: false,
+                      error: `Tu n8n no pudo arrancar (${etapaServicio(r.etapa).texto}). Revisa los registros del servicio en Render y vuelve a intentarlo.`,
+                      codigo: "otro",
+                    },
+                    enlace,
+                    "crear_servicio",
                   );
                 }
               } else errores = 0;
-              setDetalle(
-                r.etapa === "RUNNING"
-                  ? "n8n ya está encendido y está cargando tus flujos de práctica…"
-                  : `Estado en Hugging Face: ${etapaSpace(r.etapa).texto}`,
-              );
-            } else if (++fallos >= 3 || r.codigo === "token_expirado" || r.codigo === "hf_no_conectado") {
+              setDetalle(r.enLinea ? DETALLE_ETAPA.EN_LINEA : (DETALLE_ETAPA[r.etapa] ?? `Estado en Render: ${etapaServicio(r.etapa).texto}`));
+            } else if (++fallos >= 3 || r.codigo === "token_expirado" || r.codigo === "render_no_conectado") {
               throw new FalloPaso(r);
             }
-            if (Date.now() - inicio > MAX_SPACE_MS) {
-              throw fallo("Tu n8n está tardando más de lo normal en encender. Espera unos minutos y vuelve a intentar este paso.");
+            if (Date.now() - inicio > MAX_SERVICIO_MS) {
+              throw new FalloPaso(
+                {
+                  ok: false,
+                  error: "Tu n8n está tardando más de lo normal en encender. Espera unos minutos y vuelve a intentar este paso.",
+                  codigo: "otro",
+                },
+                enlace,
+              );
             }
-            await esperar(8000);
+            await esperar(INTERVALO_SERVICIO_MS);
           }
           return;
         }
@@ -237,7 +267,7 @@ export function Asistente({ email }: { email: string }) {
 
   const terminar = useCallback(async () => {
     const d = datos.current;
-    if (!d.spaceId || !d.url || !d.ref) return;
+    if (!d.serviceId || !d.url || !d.ref) return;
     const supabase = cuentas?.ok && cuentas.supabase.conectado ? cuentas.supabase : null;
     const proyecto = supabase?.proyectos.find((p) => p.ref === d.ref);
     actualizarEstado(
@@ -246,7 +276,7 @@ export function Asistente({ email }: { email: string }) {
         email,
         supabase: { orgSlug: org || proyecto?.orgSlug || p.supabase?.orgSlug, projectRef: d.ref, projectName: proyecto?.nombre ?? "4n4-n8n", region: proyecto?.region },
         instancia: {
-          spaceId: d.spaceId!,
+          serviceId: d.serviceId!,
           url: d.url!,
           supabaseRef: d.ref!,
           pack: PAQUETE_POR_DEFECTO,
@@ -257,7 +287,7 @@ export function Asistente({ email }: { email: string }) {
     );
     await subirClave("instancia");
     if (vivo.current) {
-      setResultado({ url: d.url, notaPrecarga: Boolean(d.notaPrecarga) });
+      setResultado({ url: d.url, serviceId: d.serviceId, notaPrecarga: Boolean(d.notaPrecarga) });
       setFase("listo");
     }
   }, [cuentas, email, org]);
@@ -266,6 +296,7 @@ export function Asistente({ email }: { email: string }) {
     async (desde: PasoActivo) => {
       setFase("instalando");
       setError(null);
+      setFalla(null);
       for (const paso of ORDEN.slice(ORDEN.indexOf(desde))) {
         if (!vivo.current) return;
         setPasoActual(paso);
@@ -279,6 +310,7 @@ export function Asistente({ email }: { email: string }) {
           const r = e instanceof FalloPaso ? e.respuesta : { ok: false as const, error: "Ocurrió un error inesperado.", codigo: "otro" as const };
           setPasos((p) => ({ ...p, [paso]: "error" }));
           setError(r);
+          setFalla(e instanceof FalloPaso ? { enlaceRender: e.enlaceRender, reintentarDesde: e.reintentarDesde } : null);
           return;
         }
         setPasos((p) => ({ ...p, [paso]: "hecho" }));
@@ -293,12 +325,12 @@ export function Asistente({ email }: { email: string }) {
 
   if (!cuentas) return <Cargando texto="Revisando tus cuentas…" />;
   if (!cuentas.ok) return <MensajeError error={cuentas} />;
-  if (!cuentas.hf.conectado || !cuentas.supabase.conectado) {
+  if (!cuentas.render.conectado || !cuentas.supabase.conectado) {
     return (
       <div className="rounded-2xl border border-renglon-fuerte bg-hoja p-6">
-        <p className="text-lg font-semibold">Antes de instalar, conecta Hugging Face y Supabase.</p>
+        <p className="text-lg font-semibold">Antes de instalar, conecta Render y Supabase.</p>
         <p className="mt-1 text-tinta-suave">Son gratuitas: en una corre tu n8n y en la otra se guardan tus flujos.</p>
-        <Link href="/panel" className="boton boton-primario mt-4">
+        <Link href="/panel#cuentas" className="boton boton-primario mt-4">
           Ir a mi panel para conectarlas
         </Link>
       </div>
@@ -378,12 +410,20 @@ export function Asistente({ email }: { email: string }) {
                 En Supabase: {existente ? <>tu proyecto <strong className="text-tinta">4n4-n8n</strong> existente (se reutiliza)</> : <>un proyecto nuevo llamado <strong className="text-tinta">4n4-n8n</strong></>}.
               </li>
               <li>
-                En Hugging Face: un Space público llamado <strong className="text-tinta">{cuentas.hf.username}/4n4-n8n</strong>. El código es
-                visible, pero tus datos y contraseñas quedan en secretos privados.
+                En Render (<strong className="text-tinta">{cuentas.render.workspace.nombre}</strong>): un servicio web gratuito llamado{" "}
+                <strong className="text-tinta">4n4-n8n</strong>. Tus contraseñas quedan como variables de entorno privadas.
               </li>
               <li>
                 {PAQUETES[PAQUETE_POR_DEFECTO].flujos.length} flujos de práctica precargados.
               </li>
+            </ul>
+          </div>
+          <div className="rounded-xl border border-renglon bg-hoja p-5">
+            <h3 className="font-bold">Límites del plan gratuito</h3>
+            <ul className="mt-2 space-y-2 text-tinta-suave">
+              <li>Render Free: 512 MB de memoria, suficiente para practicar.</li>
+              <li>Si se duerme, tarda alrededor de 1 minuto en despertar. 4n4 le da un “latido” para mantenerlo despierto.</li>
+              <li>Tus flujos y datos viven en tu Supabase, no en Render.</li>
             </ul>
           </div>
           {sinLugar ? (
@@ -424,6 +464,11 @@ export function Asistente({ email }: { email: string }) {
           {url ? (
             <a href={url} target="_blank" rel="noopener noreferrer" className="boton boton-secundario">
               Abrir en pestaña nueva
+            </a>
+          ) : null}
+          {resultado?.serviceId ? (
+            <a href={urlServicioRender(resultado.serviceId)} target="_blank" rel="noopener noreferrer" className="boton boton-texto">
+              Ver en Render
             </a>
           ) : null}
           <Link href="/panel" className="boton boton-secundario">
@@ -480,10 +525,17 @@ export function Asistente({ email }: { email: string }) {
                     ) : null}
                     {est === "error" && error ? (
                       <div className="mt-3">
-                        <MensajeError error={error} reconectar={paso === "crear_space" || paso === "esperar_space" ? "hf" : "supabase"} />
-                        <button type="button" className="boton boton-primario mt-3" onClick={() => void correr(paso)}>
-                          Reintentar este paso
-                        </button>
+                        <MensajeError error={error} reconectar={paso === "crear_servicio" || paso === "esperar_servicio" ? "render" : "supabase"} />
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          <button type="button" className="boton boton-primario" onClick={() => void correr(falla?.reintentarDesde ?? paso)}>
+                            {falla?.reintentarDesde && falla.reintentarDesde !== paso ? "Volver a desplegar" : "Reintentar este paso"}
+                          </button>
+                          {falla?.enlaceRender ? (
+                            <a href={falla.enlaceRender} target="_blank" rel="noopener noreferrer" className="boton boton-secundario">
+                              Ver mi servicio en Render
+                            </a>
+                          ) : null}
+                        </div>
                       </div>
                     ) : null}
                   </>

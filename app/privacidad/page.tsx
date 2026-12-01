@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Tus datos" };
 const LUGARES = [
   {
     donde: "Este navegador (cookies cifradas)",
-    que: "Tu sesión de Google y los accesos a Hugging Face y Supabase. Si guardas claves de OpenAI, Anthropic o Gemini, también van aquí, cifradas. Al cerrar sesión o desconectar una cuenta se borran.",
+    que: "Tu sesión de Google, la API key de Render que pegaste y el acceso a Supabase. Si guardas claves de OpenAI, Anthropic o Gemini, también van aquí, cifradas. Al cerrar sesión o desconectar una cuenta se borran.",
   },
   {
     donde: "Este dispositivo (almacenamiento local)",
@@ -18,8 +18,8 @@ const LUGARES = [
     que: "La base de datos de tu n8n: flujos, ejecuciones y credenciales cifradas. También una copia de tu progreso para que lo veas en otros dispositivos.",
   },
   {
-    donde: "Tu Space de Hugging Face",
-    que: "El programa n8n y su configuración, guardada como secretos del Space. Ahí se copian tus claves opcionales para que los flujos de IA las usen.",
+    donde: "Tu servicio en Render",
+    que: "El programa n8n y su configuración, guardada como variables de entorno privadas del servicio. Ahí se copian tus claves opcionales para que los flujos de IA las usen. Render no guarda tus flujos: esos viven en tu Supabase.",
   },
 ];
 
@@ -42,8 +42,9 @@ export default function Privacidad() {
           ))}
         </dl>
         <p className="mt-8 text-tinta-suave">
-          Puedes borrar todo cuando quieras: desconecta tus cuentas desde el panel y elimina el Space y el proyecto
-          desde Hugging Face y Supabase.
+          Puedes borrar todo cuando quieras: desconecta tus cuentas desde el panel, elimina el servicio 4n4-n8n en
+          Render y el proyecto en Supabase. Si ya no usarás la API key de Render, bórrala en Render → Account
+          Settings → API Keys.
         </p>
       </main>
       <Pie />

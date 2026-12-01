@@ -4,8 +4,8 @@
 # auth.ts, proxy.ts, package.json, package-lock.json, next.config.ts, tsconfig.json,
 # postcss.config.*, eslint.config.mjs, next-env.d.ts.
 
-# Imagen Docker del Space de Hugging Face (se publica en HF, no en Vercel)
-/space
+# Motor de n8n (Render lo construye desde el repo público; Vercel no lo necesita)
+/motor-n8n
 
 # Instalador local de Windows (Vercel solo sirve el ZIP ya generado en public/descargas/)
 /windows

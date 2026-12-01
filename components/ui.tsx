@@ -52,7 +52,7 @@ export function Seccion({
 }
 
 const RUTA_RECONEXION: Partial<Record<NonNullable<RespuestaError["codigo"]>, { href: string; texto: string }>> = {
-  hf_no_conectado: { href: "/api/conectar/hf", texto: "Conectar Hugging Face" },
+  render_no_conectado: { href: "/panel#cuentas", texto: "Conectar Render" },
   supabase_no_conectado: { href: "/api/conectar/supabase", texto: "Conectar Supabase" },
   no_sesion: { href: "/", texto: "Volver a entrar" },
 };
@@ -66,13 +66,15 @@ export function MensajeError({
   error: RespuestaError;
   alReintentar?: () => void;
   /** Para token_expirado: a qué servicio reconectar */
-  reconectar?: "hf" | "supabase";
+  reconectar?: "render" | "supabase";
 }) {
   const ruta =
     error.codigo === "token_expirado"
-      ? reconectar
-        ? { href: `/api/conectar/${reconectar}`, texto: "Reconectar" }
-        : undefined
+      ? reconectar === "render"
+        ? { href: "/panel#cuentas", texto: "Pegar una nueva API key de Render" }
+        : reconectar
+          ? { href: `/api/conectar/${reconectar}`, texto: "Reconectar" }
+          : undefined
       : error.codigo
         ? RUTA_RECONEXION[error.codigo]
         : undefined;

@@ -1,9 +1,11 @@
 import type { ProveedorClave } from "@/lib/tipos";
-import { SECRETO_HF_POR_PROVEEDOR } from "@/lib/tipos";
-import { agregarSecreto, borrarSecreto, existeSpace, sesionHf } from "@/lib/servidor/hf";
-import { resolverSpaceId } from "@/lib/servidor/instancia";
+import { VARIABLE_POR_PROVEEDOR } from "@/lib/tipos";
+import { resolverRef } from "@/lib/servidor/instancia";
+import { marcarBootstrap } from "@/lib/servidor/precarga";
+import { aplicarVariables, buscarServicioInstancia, desplegar, sesionRender } from "@/lib/servidor/render";
 import { ErrorApi, leerCuerpo, manejar, respuestaOk } from "@/lib/servidor/respuestas";
 import { COOKIE, guardarCookie, leerCookie, requireSesion, type CookieClaves } from "@/lib/servidor/sesion";
+import { sesionSupabase } from "@/lib/servidor/supabase";
 
 const PROVEEDORES: ProveedorClave[] = ["openai", "anthropic", "gemini"];
 
@@ -21,9 +23,11 @@ export async function GET() {
 }
 
 /**
- * POST {openai?, anthropic?, gemini?} → valor no vacío: guarda en cookie y como secreto del Space;
- * cadena vacía: elimina. Si aún no hay Space (o HF no está conectado) solo se guarda en la cookie
- * y se aplicará al instalar. Responde {ok, configuradas, aplicadasEnSpace}.
+ * POST {openai?, anthropic?, gemini?} → valor no vacío: guarda en cookie y como variable del servicio
+ * (VARIABLE_POR_PROVEEDOR); cadena vacía: la elimina. Si existe el servicio "4n4-n8n" también pone
+ * N4_SYNC_CREDENCIALES=1 y despliega para que el motor cree las credenciales al arrancar.
+ * Si aún no hay servicio (o Render no está conectado) solo se guarda en la cookie y se aplica al instalar.
+ * Responde {ok, configuradas, aplicadasEnServicio}.
  */
 export async function POST(req: Request) {
   return manejar(async () => {
@@ -39,34 +43,41 @@ export async function POST(req: Request) {
       cambios.push([p, limpio]);
     }
     const actuales = (await leerCookie<CookieClaves>(COOKIE.claves)) ?? {};
-    if (cambios.length === 0) return respuestaOk({ configuradas: configuradas(actuales), aplicadasEnSpace: false });
+    if (cambios.length === 0) return respuestaOk({ configuradas: configuradas(actuales), aplicadasEnServicio: false });
 
     for (const [p, v] of cambios) {
       if (v) actuales[p] = v;
       else delete actuales[p];
     }
 
-    let aplicadasEnSpace = false;
-    let hf: Awaited<ReturnType<typeof sesionHf>> | null = null;
+    let aplicadasEnServicio = false;
+    let render: Awaited<ReturnType<typeof sesionRender>> | null = null;
     try {
-      hf = await sesionHf();
+      render = await sesionRender();
     } catch (e) {
-      if (!(e instanceof ErrorApi) || e.codigo !== "hf_no_conectado") throw e;
+      if (!(e instanceof ErrorApi) || e.codigo !== "render_no_conectado") throw e;
     }
-    if (hf) {
-      const spaceId = resolverSpaceId(hf);
-      if (await existeSpace(hf.accessToken, spaceId)) {
-        await Promise.all(
-          cambios.map(([p, v]) =>
-            v
-              ? agregarSecreto(hf.accessToken, spaceId, SECRETO_HF_POR_PROVEEDOR[p], v)
-              : borrarSecreto(hf.accessToken, spaceId, SECRETO_HF_POR_PROVEEDOR[p]),
-          ),
+    if (render) {
+      const servicio = await buscarServicioInstancia(render.apiKey, render.ownerId);
+      if (servicio) {
+        const hayAlguna = PROVEEDORES.some((p) => Boolean(actuales[p]));
+        const variables: Record<string, string | null> = Object.fromEntries(
+          cambios.map(([p, v]) => [VARIABLE_POR_PROVEEDOR[p], v || null]),
         );
-        aplicadasEnSpace = true;
+        variables.N4_SYNC_CREDENCIALES = hayAlguna ? "1" : "0";
+        await aplicarVariables(render.apiKey, servicio.id, variables);
+        await desplegar(render.apiKey, servicio.id, "deploy_only");
+        aplicadasEnServicio = true;
+        // Para que el backend apague N4_SYNC_CREDENCIALES cuando las credenciales ya existan en n8n (mejor esfuerzo).
+        try {
+          const sb = await sesionSupabase();
+          await marcarBootstrap(sb.accessToken, await resolverRef(sb), { credencialesPendientes: hayAlguna });
+        } catch (e) {
+          console.warn("[4n4] claves: no se pudo marcar bootstrap:", e instanceof Error ? e.message : e);
+        }
       }
     }
     await guardarCookie(COOKIE.claves, actuales);
-    return respuestaOk({ configuradas: configuradas(actuales), aplicadasEnSpace });
+    return respuestaOk({ configuradas: configuradas(actuales), aplicadasEnServicio });
   });
 }

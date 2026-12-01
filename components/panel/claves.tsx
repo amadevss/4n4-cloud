@@ -10,6 +10,9 @@ type Configuradas = Partial<Record<ProveedorClave, boolean>>;
 interface RespClaves {
   ok: true;
   configuradas: Configuradas;
+  /** Si ya se aplicaron al servicio de Render (false = aún no hay n8n instalado). */
+  aplicadasEnServicio?: boolean;
+  /** Nombre anterior del mismo campo (compatibilidad). */
   aplicadasEnSpace?: boolean;
 }
 
@@ -63,7 +66,8 @@ export function ClavesOpcionales({ alCambiar }: { alCambiar?: (c: Configuradas) 
       for (const k of Object.keys(cuerpo) as ProveedorClave[]) sig[k] = "";
       return sig;
     });
-    setMensaje(r.aplicadasEnSpace === false ? `${texto.split(".")[0]}. Se aplicarán a tu n8n cuando lo instales.` : texto);
+    const aplicadas = r.aplicadasEnServicio ?? r.aplicadasEnSpace;
+    setMensaje(aplicadas === false ? `${texto.split(".")[0]}. Se aplicarán a tu n8n cuando lo instales.` : texto);
   }
 
   function guardar(e: FormEvent) {
@@ -71,7 +75,7 @@ export function ClavesOpcionales({ alCambiar }: { alCambiar?: (c: Configuradas) 
     const cuerpo: Partial<Record<ProveedorClave, string>> = {};
     for (const p of PROVEEDORES) if (valores[p.id].trim()) cuerpo[p.id] = valores[p.id].trim();
     if (!Object.keys(cuerpo).length) return;
-    void enviar(cuerpo, "todas", "Claves guardadas. Tu n8n se reinicia para usarlas; tarda un par de minutos.");
+    void enviar(cuerpo, "todas", "Claves guardadas. Tu n8n se vuelve a desplegar en Render para usarlas; tarda de 2 a 5 minutos.");
   }
 
   const hayAlgo = PROVEEDORES.some((p) => valores[p.id].trim());
@@ -108,7 +112,7 @@ export function ClavesOpcionales({ alCambiar }: { alCambiar?: (c: Configuradas) 
                       className="boton boton-texto text-sm"
                       disabled={Boolean(guardando)}
                       onClick={() => {
-                        if (window.confirm(`¿Quitar la clave de ${p.nombre}?`)) void enviar({ [p.id]: "" }, p.id, `Clave de ${p.nombre} eliminada.`);
+                        if (window.confirm(`¿Quitar la clave de ${p.nombre}?`)) void enviar({ [p.id]: "" }, p.id, `Clave de ${p.nombre} eliminada. Tu n8n se vuelve a desplegar (2 a 5 minutos).`);
                       }}
                     >
                       {guardando === p.id ? <Girando /> : null}
@@ -126,7 +130,7 @@ export function ClavesOpcionales({ alCambiar }: { alCambiar?: (c: Configuradas) 
         })}
       </div>
       <div className="space-y-3 border-t border-renglon bg-papel/60 px-6 py-4">
-        {error ? <MensajeError error={error} reconectar="hf" /> : null}
+        {error ? <MensajeError error={error} reconectar="render" /> : null}
         {mensaje ? (
           <p role="status" className="text-[0.95rem] font-semibold text-libro-oscuro">
             {mensaje}
@@ -134,8 +138,8 @@ export function ClavesOpcionales({ alCambiar }: { alCambiar?: (c: Configuradas) 
         ) : null}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="max-w-xl text-sm text-tinta-suave">
-            Se guardan cifradas solo en la sesión de este navegador y como secretos de tu Space de Hugging Face. 4n4 Cloud
-            nunca te las vuelve a mostrar.
+            Se guardan cifradas en este navegador y como variables de entorno privadas de tu servicio en Render. Guardarlas
+            vuelve a desplegar tu n8n (2 a 5 minutos). 4n4 Cloud nunca te las vuelve a mostrar.
           </p>
           <button type="submit" className="boton boton-primario" disabled={!hayAlgo || Boolean(guardando)}>
             {guardando === "todas" ? <Girando /> : null}

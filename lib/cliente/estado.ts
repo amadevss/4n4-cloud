@@ -57,18 +57,24 @@ export function normalizarEstado(datos: unknown): EstadoDispositivo | null {
       }
     }
   }
+  // Migración: antes n8n corría en Hugging Face (claves `hf` e `instancia.spaceId`).
+  // Ese Space ya no existe para 4n4, así que se descartan sin romper lo demás (avances, Supabase).
+  const { hf: _hf, ...resto } = datos as Record<string, unknown> & { hf?: unknown };
+  void _hf;
   const estado: EstadoDispositivo = {
-    ...(datos as unknown as EstadoDispositivo),
+    ...(resto as unknown as EstadoDispositivo),
     version: 1,
     avances,
     actualizadoEn: typeof datos.actualizadoEn === "string" ? datos.actualizadoEn : EPOCA,
   };
   if (estado.instancia && !esInstancia(estado.instancia)) delete estado.instancia;
+  if (estado.render && !(esObjeto(estado.render) && typeof estado.render.ownerId === "string")) delete estado.render;
   return estado;
 }
 
+/** Solo instancias de Render (`serviceId`); las antiguas de Hugging Face (`spaceId`) no cuentan. */
 function esInstancia(v: unknown): v is InstanciaInfo {
-  return esObjeto(v) && typeof v.spaceId === "string" && typeof v.url === "string";
+  return esObjeto(v) && typeof v.serviceId === "string" && typeof v.url === "string";
 }
 
 let textoEnCache: string | null | undefined;

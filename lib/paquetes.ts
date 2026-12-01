@@ -2,8 +2,8 @@ import type { FlujoDelPaquete } from "./tipos";
 
 /**
  * Paquetes de flujos que se precargan en el n8n de cada usuario.
- * Los JSON viven en space/workflows/<paquete>/ y sus "id" deben coincidir con los de aquí.
- * Para un cliente nuevo: crea space/workflows/<nuevo>/ y agrega su lista aquí.
+ * Los JSON viven en motor-n8n/workflows/<paquete>/ y sus "id" deben coincidir con los de aquí.
+ * Para un cliente nuevo: crea motor-n8n/workflows/<nuevo>/ y agrega su lista aquí.
  */
 export const PAQUETES: Record<string, { nombre: string; flujos: FlujoDelPaquete[] }> = {
   kgf: {

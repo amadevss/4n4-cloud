@@ -173,8 +173,8 @@ if ($n8nActual -eq $N8N_VERSION) {
 Paso 'Copiando flujos de ejemplo y accesos'
 $origenFlujos = Join-Path $Origen "flujos\$PAQUETE"
 if (-not (Test-Path $origenFlujos)) {
-  # Si se ejecuta desde el repositorio (windows/), los flujos estan en ..\space\workflows\<paquete>
-  $origenFlujos = Join-Path $Origen "..\space\workflows\$PAQUETE"
+  # Si se ejecuta desde el repositorio (windows/), los flujos estan en ..\motor-n8n\workflows\<paquete>
+  $origenFlujos = Join-Path $Origen "..\motor-n8n\workflows\$PAQUETE"
 }
 if (Test-Path $origenFlujos) {
   New-Item -ItemType Directory -Force -Path $Flujos | Out-Null

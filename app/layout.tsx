@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     template: "%s · 4n4 Cloud",
   },
   description:
-    "Tu propio n8n gratis, en tus cuentas y sin servidores. Entra con Google, conecta Hugging Face y Supabase, y empieza con 7 flujos de práctica.",
+    "Tu propio n8n gratis, en tus cuentas y sin servidores. Entra con Google, conecta Render y Supabase, y empieza con 7 flujos de práctica.",
 };
 
 export const viewport: Viewport = {

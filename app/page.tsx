@@ -11,8 +11,8 @@ const ASIENTOS = [
     detalle: "Con la cuenta que ya usas. No hay contraseñas nuevas que recordar.",
   },
   {
-    concepto: "Conecta Hugging Face y Supabase",
-    detalle: "Dos cuentas gratuitas: en una corre tu n8n y en la otra se guardan tus flujos.",
+    concepto: "Conecta Render y Supabase",
+    detalle: "Dos cuentas gratuitas: en Render corre tu n8n y en Supabase se guardan tus flujos.",
   },
   {
     concepto: "Tu n8n listo con 7 flujos de práctica",
@@ -92,11 +92,12 @@ export default function Portada() {
             </h2>
             <dl className="grid gap-8 sm:grid-cols-2">
               <div>
-                <dt className="font-titulo text-lg font-bold">Las cuentas gratuitas se duermen</dt>
+                <dt className="font-titulo text-lg font-bold">Lo gratis tiene límites</dt>
                 <dd className="mt-2 text-tinta-suave">
-                  Si no usas tu n8n por un rato, Hugging Face lo pone a dormir, y Supabase pausa la base de datos
-                  después de unos días sin actividad. Desde tu panel lo despiertas con un botón; tarda un par de
-                  minutos en volver.
+                  Tu n8n corre en el plan gratuito de Render: 512 MB de memoria, suficiente para practicar. Render lo
+                  duerme tras 15 minutos sin uso; 4n4 lo mantiene despierto, pero si se duerme tarda alrededor de un
+                  minuto en volver. Supabase pausa la base de datos después de unos días sin actividad. Desde tu panel
+                  despiertas todo con un botón.
                 </dd>
               </div>
               <div>

@@ -6,7 +6,7 @@
  *   4n4-windows/
  *     Instalar 4n4.bat, instalar-4n4.ps1, Abrir 4n4.bat, abrir-4n4.ps1,
  *     Desinstalar 4n4.bat, desinstalar-4n4.ps1, LEEME.txt
- *     flujos/<paquete>/*.json   (copiados de space/workflows/<paquete>/)
+ *     flujos/<paquete>/*.json   (copiados de motor-n8n/workflows/<paquete>/)
  *
  * Uso:  node scripts/empaquetar-windows.mjs [paquete]     (paquete por defecto: kgf)
  * Sin dependencias: usa el comando `zip` del sistema (Linux/macOS, Git Bash)
@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const paquete = process.argv[2] ?? "kgf";
 const dirWindows = join(raiz, "windows");
-const dirFlujos = join(raiz, "space", "workflows", paquete);
+const dirFlujos = join(raiz, "motor-n8n", "workflows", paquete);
 const dirSalida = join(raiz, "public", "descargas");
 const zipSalida = join(dirSalida, "4n4-windows.zip");
 
@@ -44,9 +44,9 @@ function fallar(msg) {
 for (const a of ARCHIVOS) {
   if (!existsSync(join(dirWindows, a))) fallar(`Falta windows/${a}`);
 }
-if (!existsSync(dirFlujos)) fallar(`No existe space/workflows/${paquete}/`);
+if (!existsSync(dirFlujos)) fallar(`No existe motor-n8n/workflows/${paquete}/`);
 const flujos = readdirSync(dirFlujos).filter((f) => f.endsWith(".json")).sort();
-if (flujos.length === 0) fallar(`space/workflows/${paquete}/ no tiene archivos .json`);
+if (flujos.length === 0) fallar(`motor-n8n/workflows/${paquete}/ no tiene archivos .json`);
 
 const avisos = [];
 for (const f of flujos) {

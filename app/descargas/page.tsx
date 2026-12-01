@@ -50,7 +50,8 @@ export default function Descargas() {
               <Link href="/" className="font-semibold text-libro-oscuro underline underline-offset-2">
                 Usa 4n4 Cloud
               </Link>
-              .
+              : corre en el plan gratuito de Render (512 MB) con tus datos en tu Supabase; si se duerme, tarda
+              alrededor de un minuto en despertar.
             </p>
           </div>
           <aside aria-labelledby="requisitos" className="self-start rounded-xl border border-renglon-fuerte bg-hoja p-6">

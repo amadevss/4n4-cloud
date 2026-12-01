@@ -63,7 +63,7 @@ En la carpeta del proyecto:
 npx auth secret
 ```
 
-Copia el valor a `.env.local` (desarrollo) y a Vercel (producción). Es el mismo secreto que cifra las cookies `n4_hf`, `n4_sb`, `n4_claves` y `n4_tmp`; si lo cambias, todos tendrán que volver a iniciar sesión y reconectar Hugging Face y Supabase.
+Copia el valor a `.env.local` (desarrollo) y a Vercel (producción). Es el mismo secreto que cifra las cookies `n4_render`, `n4_sb`, `n4_claves` y `n4_tmp`; si lo cambias, todos tendrán que volver a iniciar sesión y reconectar Render y Supabase.
 
 ## Paso 5. Modo "Prueba" vs "En producción"
 

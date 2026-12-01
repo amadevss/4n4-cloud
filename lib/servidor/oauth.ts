@@ -9,12 +9,12 @@ import { borrarCookie, guardarCookie, leerCookie, obtenerSesion, type CookieOaut
 
 /**
  * Flujo OAuth genérico (authorization code + PKCE S256 + state en cookie cifrada de 10 min)
- * para /api/conectar/{hf|supabase} y sus callbacks. Siempre responde con redirecciones del navegador.
+ * para /api/conectar/supabase y su callback. Siempre responde con redirecciones del navegador.
  */
 
-type Proveedor = "hf" | "supabase";
+type Proveedor = "supabase";
 
-const COOKIE_OAUTH = { hf: "n4_oauth_hf", supabase: "n4_oauth_sb" } as const;
+const COOKIE_OAUTH = { supabase: "n4_oauth_sb" } as const;
 
 function base(req: Request): string {
   return urlApp(new URL(req.url).origin);

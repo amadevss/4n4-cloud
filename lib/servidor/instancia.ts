@@ -1,26 +1,26 @@
 import "server-only";
 
-import { NOMBRE_INSTANCIA } from "./config";
-import { validarSpaceId } from "./hf";
+import { buscarServicioInstancia, obtenerServicio, validarServiceId, type ServicioRender } from "./render";
 import { ErrorApi } from "./respuestas";
 import { buscarProyectoInstancia, listarProyectos, recordarRef, validarRef } from "./supabase";
-import type { CookieHf, CookieSupabase } from "./sesion";
+import type { CookieRender, CookieSupabase } from "./sesion";
 
 /**
- * Resuelve qué Space y qué proyecto de Supabase forman la instancia del usuario, sin BD propia:
- *  1. Lo que mande el cliente (query/body: spaceId, ref) — viene de su localStorage.
- *  2. Space: `{usuarioHF}/4n4-n8n`. Ref: el recordado en la cookie `n4_sb` o el proyecto llamado "4n4-n8n".
+ * Resuelve qué servicio de Render y qué proyecto de Supabase forman la instancia del usuario, sin BD propia:
+ *  1. Lo que mande el cliente (query/body: serviceId, ref) — viene de su localStorage.
+ *  2. Servicio: el web_service "4n4-n8n" del workspace conectado. Ref: el recordado en `n4_sb` o el proyecto "4n4-n8n".
+ * Si se pide un serviceId, se consulta con la API key del usuario: si su clave no lo ve, no existe para él.
  */
-export function resolverSpaceId(hf: CookieHf, pedido?: string | null): string {
+export async function resolverServicio(render: CookieRender, pedido?: string | null): Promise<ServicioRender> {
   if (pedido) {
-    if (!validarSpaceId(pedido)) throw new ErrorApi(400, "El identificador del Space no es válido.");
-    // Solo permitimos operar Spaces de la cuenta conectada.
-    if (pedido.split("/")[0].toLowerCase() !== hf.username.toLowerCase()) {
-      throw new ErrorApi(403, "Ese Space no pertenece a tu cuenta de Hugging Face conectada.");
-    }
-    return pedido;
+    if (!validarServiceId(pedido)) throw new ErrorApi(400, "El identificador del servicio de Render no es válido.");
+    const s = await obtenerServicio(render.apiKey, pedido);
+    if (!s) throw new ErrorApi(404, "No encontramos ese servicio en tu cuenta de Render. Vuelve a instalar desde el asistente.");
+    return s;
   }
-  return `${hf.username}/${NOMBRE_INSTANCIA}`;
+  const s = await buscarServicioInstancia(render.apiKey, render.ownerId);
+  if (!s) throw new ErrorApi(404, "Aún no tienes n8n instalado en Render. Abre el asistente de instalación.");
+  return s;
 }
 
 export async function resolverRef(sb: CookieSupabase, pedido?: string | null): Promise<string> {

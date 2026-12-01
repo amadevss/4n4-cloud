@@ -24,11 +24,10 @@ type AvisoPanel = { texto: string; tono: "bien" | "mal" } | null;
 
 function avisoInicial(params: URLSearchParams): AvisoPanel {
   const c = params.get("conectado");
-  if (c === "hf") return { texto: "Hugging Face quedó conectado.", tono: "bien" };
   if (c === "supabase") return { texto: "Supabase quedó conectado.", tono: "bien" };
   const e = params.get("error");
   if (!e) return null;
-  const servicio = e === "hf" ? "Hugging Face" : e === "supabase" ? "Supabase" : "la cuenta";
+  const servicio = e === "supabase" ? "Supabase" : "la cuenta";
   const motivo = params.get("motivo");
   const texto =
     motivo === "cancelado"
@@ -78,7 +77,7 @@ export function Panel({ usuario }: { usuario: UsuarioGoogle }) {
     if (r.ok) {
       actualizarEstado((p) => ({
         ...p,
-        hf: r.hf.conectado ? { username: r.hf.username, avatar: r.hf.avatar } : undefined,
+        render: r.render.conectado ? { ownerId: r.render.workspace.id, nombre: r.render.workspace.nombre } : undefined,
         supabase: r.supabase.conectado ? { ...p.supabase, orgSlug: p.supabase?.orgSlug ?? r.supabase.organizaciones[0]?.slug } : undefined,
       }));
     }
@@ -92,12 +91,12 @@ export function Panel({ usuario }: { usuario: UsuarioGoogle }) {
       setInstancia(r);
       setErrorInstancia(null);
       const local = obtenerEstado();
-      if (!local.instancia || local.instancia.spaceId !== r.space.id || local.instancia.url !== r.space.url) {
+      if (!local.instancia || local.instancia.serviceId !== r.servicio.id || local.instancia.url !== r.servicio.url) {
         actualizarEstado((p) => ({
           ...p,
           instancia: {
-            spaceId: r.space.id,
-            url: r.space.url,
+            serviceId: r.servicio.id,
+            url: r.servicio.url,
             supabaseRef: r.supabase.ref,
             pack: p.instancia?.pack ?? PAQUETE_POR_DEFECTO,
             creadaEn: p.instancia?.creadaEn ?? new Date().toISOString(),
@@ -109,7 +108,7 @@ export function Panel({ usuario }: { usuario: UsuarioGoogle }) {
     }
   }, []);
 
-  const ambas = Boolean(cuentas?.ok && cuentas.hf.conectado && cuentas.supabase.conectado);
+  const ambas = Boolean(cuentas?.ok && cuentas.render.conectado && cuentas.supabase.conectado);
 
   // Carga inicial: cuentas → sincroniza estado remoto → instancia.
   useEffect(() => {
@@ -121,7 +120,7 @@ export function Panel({ usuario }: { usuario: UsuarioGoogle }) {
         sincronizado.current = true;
         await sincronizarConRemoto();
       }
-      if (vivo && r.hf.conectado && r.supabase.conectado) await cargarInstancia();
+      if (vivo && r.render.conectado && r.supabase.conectado) await cargarInstancia();
     })();
     return () => {
       vivo = false;
@@ -143,7 +142,7 @@ export function Panel({ usuario }: { usuario: UsuarioGoogle }) {
   const avisar = useCallback((texto: string, tono: "bien" | "mal" = "bien") => setAviso({ texto, tono }), []);
   const refrescarTodo = useCallback(() => {
     void cargarCuentas().then((r) => {
-      if (r.ok && r.hf.conectado && r.supabase.conectado) void cargarInstancia();
+      if (r.ok && r.render.conectado && r.supabase.conectado) void cargarInstancia();
     });
   }, [cargarCuentas, cargarInstancia]);
 
@@ -207,11 +206,11 @@ export function Panel({ usuario }: { usuario: UsuarioGoogle }) {
 }
 
 function PasosConexion({ cuentas }: { cuentas: CuentasResp | RespuestaError }) {
-  const hf = cuentas.ok && cuentas.hf.conectado;
+  const render = cuentas.ok && cuentas.render.conectado;
   const sb = cuentas.ok && cuentas.supabase.conectado;
   const pasos = [
     { hecho: true, texto: "Entraste con Google", accion: null },
-    { hecho: hf, texto: "Conecta Hugging Face", accion: "/api/conectar/hf" },
+    { hecho: render, texto: "Conecta Render (pega tu API key)", accion: "#cuentas" },
     { hecho: sb, texto: "Conecta Supabase", accion: "/api/conectar/supabase" },
   ];
   return (

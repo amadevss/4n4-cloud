@@ -4,7 +4,7 @@
  *
  * Regla de oro: 4n4 Cloud NO tiene base de datos propia.
  *  - En el dispositivo: cookies cifradas (tokens/claves) + localStorage (estado no secreto).
- *  - En las cuentas del usuario: secretos/variables de su Space de Hugging Face
+ *  - En las cuentas del usuario: variables de entorno de su servicio en Render
  *    y la tabla n4.estado dentro de SU proyecto de Supabase.
  */
 
@@ -13,7 +13,7 @@
 export type CredencialRequerida = "ninguna" | "openai";
 
 export interface FlujoDelPaquete {
-  /** ID fijo del flujo en n8n (16 caracteres), igual en space/workflows/<pack>/*.json */
+  /** ID fijo del flujo en n8n (16 caracteres), igual en motor-n8n/workflows/<pack>/*.json */
   id: string;
   /** Clave corta para avances, p. ej. "01" */
   clave: string;
@@ -35,9 +35,9 @@ export interface AvanceFlujo {
 }
 
 export interface InstanciaInfo {
-  /** "usuario/4n4-n8n" */
-  spaceId: string;
-  /** "https://usuario-4n4-n8n.hf.space" */
+  /** ID del servicio en Render, p. ej. "srv-abc123" */
+  serviceId: string;
+  /** "https://4n4-n8n-xxxx.onrender.com" */
   url: string;
   supabaseRef: string;
   pack: string;
@@ -48,7 +48,7 @@ export interface InstanciaInfo {
 export interface EstadoDispositivo {
   version: 1;
   email?: string;
-  hf?: { username: string; avatar?: string };
+  render?: { ownerId: string; nombre?: string };
   supabase?: { orgSlug?: string; projectRef?: string; projectName?: string; region?: string };
   instancia?: InstanciaInfo;
   avances: Record<string, AvanceFlujo>;
@@ -73,8 +73,8 @@ export interface SecretosInstancia {
 
 export type ProveedorClave = "openai" | "anthropic" | "gemini";
 
-/** Nombre del secreto en el Space de HF para cada proveedor */
-export const SECRETO_HF_POR_PROVEEDOR: Record<ProveedorClave, string> = {
+/** Nombre de la variable de entorno en el servicio de Render para cada proveedor */
+export const VARIABLE_POR_PROVEEDOR: Record<ProveedorClave, string> = {
   openai: "N4_OPENAI_API_KEY",
   anthropic: "N4_ANTHROPIC_API_KEY",
   gemini: "N4_GEMINI_API_KEY",
@@ -85,17 +85,16 @@ export const SECRETO_HF_POR_PROVEEDOR: Record<ProveedorClave, string> = {
 export interface RespuestaError {
   ok: false;
   error: string; // mensaje en español, apto para mostrar
-  codigo?: "no_sesion" | "hf_no_conectado" | "supabase_no_conectado" | "token_expirado" | "limite_proyectos" | "otro";
+  codigo?: "no_sesion" | "render_no_conectado" | "supabase_no_conectado" | "token_expirado" | "limite_proyectos" | "otro";
 }
 
 export interface CuentasResp {
   ok: true;
   google: { email: string; nombre?: string; imagen?: string };
-  hf: { conectado: false } | {
+  render: { conectado: false; motivo?: "token_expirado" } | {
     conectado: true;
-    username: string;
-    avatar?: string;
-    spaces: { id: string; estado?: string }[];
+    workspace: { id: string; nombre: string };
+    servicios: { id: string; nombre: string; url?: string; suspendido: boolean }[];
   };
   supabase: { conectado: false } | {
     conectado: true;
@@ -105,13 +104,13 @@ export interface CuentasResp {
   };
 }
 
-export type EtapaSpace =
-  | "NO_CONFIGURED" | "BUILDING" | "BUILD_ERROR" | "RUNNING" | "RUNNING_BUILDING"
-  | "SLEEPING" | "PAUSED" | "STOPPED" | "RUNTIME_ERROR" | "APP_STARTING" | "CONFIG_ERROR" | "DESCONOCIDO";
+export type EtapaServicio =
+  | "CREANDO" | "CONSTRUYENDO" | "DESPLEGANDO" | "EN_LINEA" | "DORMIDO"
+  | "SUSPENDIDO" | "ERROR_CONSTRUCCION" | "ERROR" | "DESCONOCIDO";
 
 export interface EstadoInstanciaResp {
   ok: true;
-  space: { id: string; url: string; etapa: EtapaSpace };
+  servicio: { id: string; url: string; etapa: EtapaServicio };
   supabase: { ref: string; estado: string };
   n8n: {
     enLinea: boolean;
@@ -127,6 +126,6 @@ export type PasoInstalacion =
   | "crear_supabase"      // POST /api/instalar/supabase
   | "esperar_supabase"    // GET  /api/instalar/supabase?ref=
   | "preparar_bd"         // POST /api/instalar/preparar-bd
-  | "crear_space"         // POST /api/instalar/space
-  | "esperar_space"       // GET  /api/instalar/space?spaceId=
+  | "crear_servicio"      // POST /api/instalar/servicio
+  | "esperar_servicio"    // GET  /api/instalar/servicio?serviceId=
   | "listo";

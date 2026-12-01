@@ -68,7 +68,7 @@ N4_SUPABASE_REGION=us-west-1
 Verificar siempre en <https://supabase.com/pricing>; a la fecha de esta guía:
 
 - **Máximo 2 proyectos activos gratuitos** por usuario (contando todas las organizaciones donde es dueño/admin). Si ya tiene 2, 4n4 muestra el error `limite_proyectos`: debe **pausar o borrar** uno en el dashboard de Supabase, o reutilizar uno existente llamado `4n4-n8n`.
-- **Pausa por inactividad**: un proyecto gratuito se pausa tras **1 semana sin actividad**. El latido del Space (cada 6 h) mantiene la base activa mientras el Space esté despierto. Si se pausa, el botón **Despertar** del panel lo restaura (`POST /v1/projects/{ref}/restore`, tarda 1–3 min).
+- **Pausa por inactividad**: un proyecto gratuito se pausa tras **1 semana sin actividad**. Mientras el servicio de Render esté despierto (el latido del motor cada 10 min lo mantiene así), n8n usa la base de forma periódica y el proyecto no debería pausarse (verificar en la primera semana). Si se pausa, el botón **Despertar** del panel lo restaura (`POST /v1/projects/{ref}/restore`, tarda 1–3 min).
 - Un proyecto pausado por mucho tiempo (actualmente 90 días) ya no se puede restaurar desde el dashboard (verificar). Recomienda a los usuarios **Exportar** sus flujos de vez en cuando.
 - Base de datos de **500 MB**: n8n poda ejecuciones de más de 7 días para no llenarla.
 
