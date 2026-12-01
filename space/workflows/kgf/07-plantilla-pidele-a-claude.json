@@ -1,0 +1,90 @@
+{
+  "id": "n4kgf07pideclaud",
+  "name": "Plantilla: pídeselo a Claude",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 🧠 + ⚙️ Pídeselo a Claude\n1. Copia el **prompt maestro** (nota de la derecha).\n2. Pégalo en Claude y describe tu tarea.\n3. Copia el JSON que te dé Claude.\n4. Crea un flujo nuevo en n8n y pega con **Ctrl+V**.\n5. Ejecuta. Si falla, copia el error y pídele a Claude que lo corrija.\n\n> \"El nuevo lenguaje de programación es el lenguaje humano\"\n\n— Ing. Bryan Oliveros Pérez · @ingbryanoliveros · bryanoliveros.com",
+        "height": 380,
+        "width": 420,
+        "color": 4
+      },
+      "id": "fc29d0ce-026b-459f-8c6f-a32fe02981a4",
+      "name": "Instrucciones",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -380
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Prompt maestro\nActúa como experto en n8n. Crea un flujo de trabajo de n8n que haga lo siguiente:\n\n[DESCRIBE AQUÍ TU TAREA CON TUS PALABRAS]\n\nReglas:\n1. Entrega SOLO el JSON completo, listo para pegar en el lienzo de n8n con Ctrl+V.\n2. Usa nodos que NO requieran credenciales: Form Trigger (formulario), Edit Fields (Set), If, n8n Form (pantalla final).\n3. Nombres de nodos y textos en español.\n4. Agrega una nota adhesiva (Sticky Note) que explique cada paso en lenguaje sencillo.\n5. Al final del formulario muestra una pantalla de resultado con los datos procesados.",
+        "height": 380,
+        "width": 520,
+        "color": 6
+      },
+      "id": "44351ab5-9a9d-4b58-8f87-9bb79ff3f564",
+      "name": "Prompt maestro",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        400,
+        -380
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "ab1592cc-743f-4b47-976f-6d808bee97ab",
+      "name": "Inicio manual",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9170adeb-505d-4290-ac3e-c2ed95c31144",
+              "name": "mensaje",
+              "value": "¡Hola KGF! Este flujo funciona. Ahora crea el tuyo con Claude.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fcc97f60-5062-4342-ade0-ed778f01bb97",
+      "name": "Mensaje",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        80
+      ]
+    }
+  ],
+  "connections": {
+    "Inicio manual": {
+      "main": [
+        [
+          {
+            "node": "Mensaje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

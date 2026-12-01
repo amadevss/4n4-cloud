@@ -1,0 +1,144 @@
+{
+  "id": "n4kgf06clasifica",
+  "name": "Clasificador de correos (KGF)",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 🗂️ Clasificador de correos\n**Credencial: OpenAI**\n\nPegas un correo → la IA lo clasifica, le pone prioridad y propone respuesta.\n\n💡 Más adelante: el disparador puede ser \"llegó un correo\" en lugar de un formulario.\n\n— Ing. Bryan Oliveros Pérez · @ingbryanoliveros · bryanoliveros.com",
+        "height": 300,
+        "width": 420,
+        "color": 4
+      },
+      "id": "58aa537b-9dd4-4a49-b140-0fc1a8c51ef0",
+      "name": "Nota principal",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "Clasificador de correos KGF",
+        "formDescription": "Pega el texto de un correo y la IA te dice qué es y cómo responder.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Correo",
+              "fieldType": "textarea",
+              "placeholder": "Pega aquí el correo completo",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "63cc6fa4-9e57-4977-aef7-0b03b86a3d44",
+      "name": "Formulario",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "2848b011-320c-4397-886c-b7f59c6351aa"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analiza este correo recibido por una firma contable:\n\n\"\"\"{{ $json['Correo'] }}\"\"\"\n\nResponde exactamente con este formato:\nCATEGORÍA: (Factura / Solicitud de cliente / SAT o autoridad / Banco / Proveedor / Otro)\nPRIORIDAD: (Alta / Media / Baja) – motivo en una línea\nRESUMEN: (una línea)\nACCIÓN SUGERIDA: (una línea)\nRESPUESTA PROPUESTA: (máximo 80 palabras)"
+      },
+      "id": "e3ced001-09df-4fe4-86e1-1c51e0cef6de",
+      "name": "Clasificar con IA",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        280,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "id": "6962cec6-22c9-45b8-a7d7-2c8e263ee8c9",
+      "name": "Modelo OpenAI",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        280,
+        220
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "n4credopenai0001",
+          "name": "OpenAI (4n4)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "🗂️ Clasificación",
+        "completionMessage": "={{ $json.text }}",
+        "options": {}
+      },
+      "id": "fcb7ab17-55fa-4fac-86c5-4eec3d0e9799",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        600,
+        0
+      ],
+      "webhookId": "6696c9f7-e185-4790-bb13-0da001a9b7d5"
+    }
+  ],
+  "connections": {
+    "Formulario": {
+      "main": [
+        [
+          {
+            "node": "Clasificar con IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clasificar con IA": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo OpenAI": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Clasificar con IA",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

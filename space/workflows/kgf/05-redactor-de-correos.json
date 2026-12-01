@@ -1,0 +1,167 @@
+{
+  "id": "n4kgf05redactorc",
+  "name": "Redactor de correos (KGF)",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## ✉️ Redactor de correos\n**Credencial: OpenAI**\n\nFormulario → IA → correo listo para copiar.\n\n💡 Reto: agrega la opción de tono \"Muy breve\".\n\n— Ing. Bryan Oliveros Pérez · @ingbryanoliveros · bryanoliveros.com",
+        "height": 300,
+        "width": 420,
+        "color": 4
+      },
+      "id": "337c1f4d-5315-4f00-9962-bd25363dc5f5",
+      "name": "Nota principal",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "Redactor de correos KGF",
+        "formDescription": "Dinos a quién, para qué y en qué tono. La IA redacta el correo.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Destinatario",
+              "placeholder": "Ej. Cliente, proveedor, SAT",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Motivo",
+              "fieldType": "textarea",
+              "placeholder": "Ej. Pedir facturas de octubre antes del viernes",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Tono",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Formal"
+                  },
+                  {
+                    "option": "Cordial"
+                  },
+                  {
+                    "option": "Recordatorio firme"
+                  }
+                ]
+              },
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a7caf9bb-2053-4e06-8e4c-17c39fe3088f",
+      "name": "Formulario",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "f8f0d018-626b-4371-8122-8920035dab05"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Eres asistente administrativo de una firma contable en Tijuana. Redacta un correo en español de México.\n\nDestinatario: {{ $json['Destinatario'] }}\nMotivo: {{ $json['Motivo'] }}\nTono: {{ $json['Tono'] }}\n\nEntrega solo:\nAsunto: ...\n\nCuerpo del correo (máximo 120 palabras, sin inventar datos; usa [corchetes] para lo que falte)."
+      },
+      "id": "d0f76ef8-7872-4bef-8cc3-fd75d6f6b864",
+      "name": "Redactar con IA",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        280,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "id": "9d3645e5-631a-4eaa-80d8-94d6366802ec",
+      "name": "Modelo OpenAI",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        280,
+        220
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "n4credopenai0001",
+          "name": "OpenAI (4n4)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "✉️ Tu correo está listo",
+        "completionMessage": "={{ $json.text }}",
+        "options": {}
+      },
+      "id": "cc6d5e08-fcd8-4293-8109-85b8042913c3",
+      "name": "Correo listo",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        600,
+        0
+      ],
+      "webhookId": "e45a6467-9da9-4d0f-8755-92ac1c3c8a19"
+    }
+  ],
+  "connections": {
+    "Formulario": {
+      "main": [
+        [
+          {
+            "node": "Redactar con IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redactar con IA": {
+      "main": [
+        [
+          {
+            "node": "Correo listo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo OpenAI": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Redactar con IA",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

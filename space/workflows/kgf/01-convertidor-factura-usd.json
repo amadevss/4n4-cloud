@@ -1,0 +1,247 @@
+{
+  "id": "n4kgf01convfactu",
+  "name": "Convertidor de factura en dólares (KGF)",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 🧾 Convertidor de factura en dólares\n**Ejercicio básico de n8n – KGF**\n\nCada nodo es un paso:\n1️⃣ **Disparador**: alguien llena el formulario\n2️⃣ **Consulta**: pedimos el tipo de cambio a internet\n3️⃣ **Transformación**: calculamos pesos, IVA y total\n4️⃣ **Respuesta**: mostramos el resultado\n\n⚠️ Tipo de cambio de referencia de Frankfurter (demo, con datos de bancos centrales). No usar con fines fiscales: para eso se usa el FIX de Banxico publicado en el DOF.",
+        "height": 340,
+        "width": 420,
+        "color": 4
+      },
+      "id": "b1a1c001-0000-4000-8000-000000000001",
+      "name": "Nota principal",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -420
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1️⃣ Disparador\nCrea un formulario con link propio. Abre este nodo y copia la **URL de prueba** o la **de producción** para llenarlo desde el celular.",
+        "height": 220,
+        "width": 240,
+        "color": 7
+      },
+      "id": "b1a1c001-0000-4000-8000-000000000002",
+      "name": "Nota 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2️⃣ Consulta a internet\nLlama a una API pública y gratuita (Frankfurter, sin cuenta ni clave) que devuelve el tipo de cambio USD → MXN: `rate` (pesos por dólar) y `date` (fecha).\n\n💡 Para el FIX de Banxico vía Frankfurter, agrega `?providers=BANXICO` al final de la URL. Sigue siendo de referencia.",
+        "height": 280,
+        "width": 240,
+        "color": 7
+      },
+      "id": "b1a1c001-0000-4000-8000-000000000003",
+      "name": "Nota 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        220,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3️⃣ Transformación\nHace las cuentas. 💡 Reto en vivo: cambia el 0.16 por la tasa de retención o agrega un campo nuevo.",
+        "height": 220,
+        "width": 240,
+        "color": 7
+      },
+      "id": "b1a1c001-0000-4000-8000-000000000004",
+      "name": "Nota 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        500,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4️⃣ Respuesta\nPantalla final que ve quien llenó el formulario, con los datos calculados.",
+        "height": 220,
+        "width": 240,
+        "color": 7
+      },
+      "id": "b1a1c001-0000-4000-8000-000000000005",
+      "name": "Nota 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        780,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "Convertidor de factura en dólares",
+        "formDescription": "Escribe el concepto y el monto en USD. Te devolvemos el equivalente en pesos con IVA.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Concepto",
+              "placeholder": "Ej. Honorarios octubre",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Monto en USD",
+              "fieldType": "number",
+              "placeholder": "Ej. 1000",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b1a1c001-0000-4000-8000-000000000010",
+      "name": "Formulario de factura",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        220
+      ],
+      "webhookId": "b1a1c001-0000-4000-8000-0000000000aa"
+    },
+    {
+      "parameters": {
+        "url": "https://api.frankfurter.dev/v2/rate/usd/mxn",
+        "options": {}
+      },
+      "id": "b1a1c001-0000-4000-8000-000000000011",
+      "name": "Tipo de cambio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c0000001-0000-4000-8000-000000000001",
+              "name": "concepto",
+              "value": "={{ $('Formulario de factura').item.json['Concepto'] }}",
+              "type": "string"
+            },
+            {
+              "id": "c0000001-0000-4000-8000-000000000002",
+              "name": "usd",
+              "value": "={{ Number($('Formulario de factura').item.json['Monto en USD']) }}",
+              "type": "number"
+            },
+            {
+              "id": "c0000001-0000-4000-8000-000000000003",
+              "name": "tipo_cambio",
+              "value": "={{ $json.rate }}",
+              "type": "number"
+            },
+            {
+              "id": "c0000001-0000-4000-8000-000000000004",
+              "name": "fecha_tipo_cambio",
+              "value": "={{ $json.date }}",
+              "type": "string"
+            },
+            {
+              "id": "c0000001-0000-4000-8000-000000000005",
+              "name": "subtotal_mxn",
+              "value": "={{ Math.round(Number($('Formulario de factura').item.json['Monto en USD']) * $json.rate * 100) / 100 }}",
+              "type": "number"
+            },
+            {
+              "id": "c0000001-0000-4000-8000-000000000006",
+              "name": "iva_mxn",
+              "value": "={{ Math.round(Number($('Formulario de factura').item.json['Monto en USD']) * $json.rate * 0.16 * 100) / 100 }}",
+              "type": "number"
+            },
+            {
+              "id": "c0000001-0000-4000-8000-000000000007",
+              "name": "total_mxn",
+              "value": "={{ Math.round(Number($('Formulario de factura').item.json['Monto en USD']) * $json.rate * 1.16 * 100) / 100 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b1a1c001-0000-4000-8000-000000000012",
+      "name": "Calcular pesos e IVA",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        560,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "✅ Resultado de la conversión",
+        "completionMessage": "={{ $json.concepto }}\n\n${{ $json.usd.toLocaleString('es-MX') }} USD × {{ $json.tipo_cambio }} (tipo de cambio del {{ $json.fecha_tipo_cambio }})\n\nSubtotal: ${{ $json.subtotal_mxn.toLocaleString('es-MX', {minimumFractionDigits: 2}) }} MXN\nIVA 16%: ${{ $json.iva_mxn.toLocaleString('es-MX', {minimumFractionDigits: 2}) }} MXN\nTotal: ${{ $json.total_mxn.toLocaleString('es-MX', {minimumFractionDigits: 2}) }} MXN",
+        "options": {}
+      },
+      "id": "b1a1c001-0000-4000-8000-000000000013",
+      "name": "Mostrar resultado",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        840,
+        220
+      ],
+      "webhookId": "b1a1c001-0000-4000-8000-0000000000bb"
+    }
+  ],
+  "connections": {
+    "Formulario de factura": {
+      "main": [
+        [
+          {
+            "node": "Tipo de cambio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tipo de cambio": {
+      "main": [
+        [
+          {
+            "node": "Calcular pesos e IVA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular pesos e IVA": {
+      "main": [
+        [
+          {
+            "node": "Mostrar resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

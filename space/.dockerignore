@@ -1,0 +1,5 @@
+.git
+.gitattributes
+.dockerignore
+*.md
+**/.DS_Store

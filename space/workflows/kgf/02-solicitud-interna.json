@@ -1,0 +1,166 @@
+{
+  "id": "n4kgf02solicitud",
+  "name": "Solicitud interna (KGF)",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 📝 Solicitud interna\n**Sin credenciales**\n\nUn formulario para pedir vacaciones, material o la sala de juntas. Genera un folio automático y confirma la solicitud.\n\n💡 Reto: agrega un campo nuevo al formulario (por ejemplo, \"Área\").\n\n— Ing. Bryan Oliveros Pérez · @ingbryanoliveros · bryanoliveros.com",
+        "height": 300,
+        "width": 420,
+        "color": 4
+      },
+      "id": "5681f79d-d3b2-4f7d-bd82-49e295f3968f",
+      "name": "Nota principal",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "Solicitud interna KGF",
+        "formDescription": "Llena tus datos y te damos un folio de seguimiento.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Nombre",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Tipo de solicitud",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Vacaciones"
+                  },
+                  {
+                    "option": "Material de oficina"
+                  },
+                  {
+                    "option": "Sala de juntas"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Fecha",
+              "fieldType": "date",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Detalle",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b1665c7b-7306-424b-9887-6fc6d00c272b",
+      "name": "Formulario de solicitud",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "5bf4d00f-fc3e-412e-b847-0caa30cec6c8"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "90f2ae38-59eb-431d-a783-21a6a19b4db2",
+              "name": "folio",
+              "value": "=SOL-{{ $now.toFormat('yyMMdd-HHmm') }}",
+              "type": "string"
+            },
+            {
+              "id": "73268088-00aa-4ea9-93b3-38731e0bfcbb",
+              "name": "nombre",
+              "value": "={{ $json['Nombre'] }}",
+              "type": "string"
+            },
+            {
+              "id": "a0a10fdb-92db-4a7c-b164-0bff1d1fe714",
+              "name": "tipo",
+              "value": "={{ $json['Tipo de solicitud'] }}",
+              "type": "string"
+            },
+            {
+              "id": "c8008f0b-817d-4cee-9d64-371a2adb52c0",
+              "name": "fecha",
+              "value": "={{ $json['Fecha'] }}",
+              "type": "string"
+            },
+            {
+              "id": "7ed3c698-916a-4879-95f3-cfd0aaad6d36",
+              "name": "estatus",
+              "value": "Recibida",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b0a30f14-3d1c-4499-a2f2-1e5d91b6b343",
+      "name": "Generar folio",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        280,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "✅ Solicitud recibida",
+        "completionMessage": "=Hola {{ $json.nombre }}, tu solicitud de {{ $json.tipo }} para el {{ $json.fecha }} quedó registrada.\n\nFolio: {{ $json.folio }}\nEstatus: {{ $json.estatus }}",
+        "options": {}
+      },
+      "id": "50f5dea1-7d0b-4d39-8909-65a8b4f88a6c",
+      "name": "Confirmación",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        560,
+        0
+      ],
+      "webhookId": "7be0794a-798c-4d31-b43a-b67fbd57b48a"
+    }
+  ],
+  "connections": {
+    "Formulario de solicitud": {
+      "main": [
+        [
+          {
+            "node": "Generar folio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generar folio": {
+      "main": [
+        [
+          {
+            "node": "Confirmación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,44 @@
+﻿4n4 Cloud - n8n en tu computadora (Windows)
+Ing. Bryan Oliveros Pérez · @ingbryanoliveros · bryanoliveros.com
+==========================================================================
+
+QUÉ ES
+  Instala n8n en TU computadora, sin permisos de administrador y sin tocar
+  nada más de Windows. Todo queda en:  %LOCALAPPDATA%\4n4
+  Necesitas Windows 10 u 11 de 64 bits, internet y unos 1.5 GB libres.
+
+INSTALAR (una sola vez, 5 a 15 minutos)
+  1. Clic derecho sobre "4n4-windows.zip" > "Extraer todo..." > "Extraer".
+  2. Abre la carpeta extraída y da doble clic en "Instalar 4n4.bat".
+     - Si Windows muestra "Windows protegió su PC": clic en "Más información"
+       > "Ejecutar de todas formas".
+  3. Espera el mensaje "Listo". Aparecerá "Abrir 4n4" en tu Escritorio.
+
+USAR
+  1. Doble clic en "Abrir 4n4" (Escritorio).
+  2. Se abre una ventana negra: NO LA CIERRES mientras uses n8n.
+  3. Tu navegador abre http://localhost:5678
+  4. La primera vez, n8n te pide crear tu cuenta de "propietario"
+     (correo y contraseña). Es local: solo existe en esta computadora.
+     Los 7 flujos de ejemplo ya estarán en tu lista.
+  5. Para apagar n8n, cierra la ventana negra.
+
+ACTUALIZAR
+  Vuelve a dar doble clic en "Instalar 4n4.bat". Tus flujos no se borran.
+
+DESINSTALAR
+  Menú Inicio > carpeta "4n4" > "Desinstalar 4n4".
+  Te pregunta antes de borrar tus flujos (carpeta "datos") y guarda un
+  respaldo en tu Escritorio.
+
+PROBLEMAS FRECUENTES
+  - "No encuentro instalar-4n4.ps1": no extrajiste el ZIP (paso 1).
+  - El navegador no abre solo: entra a mano a http://localhost:5678
+  - "Puerto 5678 en uso": ya hay un n8n abierto; busca la otra ventana negra.
+  - El antivirus o el proxy de la oficina bloquean la descarga: intenta desde
+    otra red o pide a sistemas que permitan nodejs.org y registry.npmjs.org.
+
+Tus datos (flujos, credenciales e historial) quedan en:
+  %LOCALAPPDATA%\4n4\datos
+4n4 Cloud no está afiliado a n8n GmbH. n8n se usa bajo su
+Sustainable Use License: https://docs.n8n.io/sustainable-use-license/

@@ -1,0 +1,33 @@
+# 4n4 Cloud — lo que NO se envía a Vercel en `vercel deploy`.
+# (Con integración Git, Vercel clona el repo pero también respeta este archivo.)
+# Se conserva todo lo que `next build` necesita: app/, components/, lib/, public/,
+# auth.ts, proxy.ts, package.json, package-lock.json, next.config.ts, tsconfig.json,
+# postcss.config.*, eslint.config.mjs, next-env.d.ts.
+
+# Imagen Docker del Space de Hugging Face (se publica en HF, no en Vercel)
+/space
+
+# Instalador local de Windows (Vercel solo sirve el ZIP ya generado en public/descargas/)
+/windows
+
+# Documentación y scripts de mantenimiento
+/docs/*
+# (se conservan los tipos de referencia por si el código los importa)
+!/docs/referencias
+/scripts
+/README.md
+/AGENTS.md
+/CLAUDE.md
+
+# Material de referencia local
+/ref
+
+# Secretos y basura local
+.env*
+!.env.example
+*.log
+.DS_Store
+/coverage
+/tests
+/test
+/e2e
