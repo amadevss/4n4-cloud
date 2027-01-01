@@ -58,7 +58,7 @@ Detalles técnicos del motor: [`motor-n8n/README.md`](../motor-n8n/README.md) y 
 
 | Límite | Qué significa para 4n4 |
 |---|---|
-| **512 MB de RAM**, CPU compartida | n8n cabe, pero justo: los flujos con IA o archivos grandes pueden agotar la memoria (ver "Problemas") |
+| **512 MB de RAM**, CPU compartida | n8n funciona con poco margen; por defecto, una ejecución de producción y un trabajo de runner a la vez. Las demás ejecuciones de producción esperan en cola. |
 | Se **duerme** tras **15 min** sin tráfico entrante; despertar tarda **~1 min** | El motor hace un **latido** cada 10 min a su propia URL para no dormirse. Si aun así duerme, abrir n8n o **Despertar** en el panel lo levanta |
 | **750 horas de instancia al mes por workspace** | Un servicio encendido todo el mes usa ~720–744 h: cabe **uno**. Si tienes otros servicios Free en el mismo workspace, se acaban las horas y Render suspende **todos** los servicios Free hasta el mes siguiente |
 | Disco **efímero** | Nada se guarda en el servicio: todo vive en Supabase. Reiniciar no borra tus flujos |
@@ -86,6 +86,8 @@ En <https://dashboard.render.com> → servicio **4n4-n8n**:
 
 ## Problemas frecuentes
 
+La precarga tiene un presupuesto total de diez minutos, conserva los flujos existentes y nunca informa éxito si falla una importación. Si se agota, el editor intenta arrancar igualmente; revisa las líneas `[4n4] Preparación incompleta` y vuelve a intentar las tareas pendientes. Un timeout del chequeo de salud no demuestra por sí solo falta de memoria; revisa Events y Metrics antes de cambiar el plan. La reducción de concurrencia disminuye presión sobre Free, pero puede aumentar la espera y no garantiza disponibilidad permanente.
+
 | Síntoma | Causa | Qué hacer |
 |---|---|---|
 | El build falla (`Exited with status …` en el log del deploy) | Render no pudo descargar la imagen de n8n o el repo/rama no existe | Revisa que `N4_REPO_URL` sea **público** y la rama exista. Vuelve a intentar con **Manual Deploy → Deploy latest commit** (fallas de red son comunes) |
@@ -102,5 +104,5 @@ En <https://dashboard.render.com> → servicio **4n4-n8n**:
 ## Para el administrador
 
 - **Repositorio público.** Render construye desde `N4_REPO_URL` (por defecto `https://github.com/amadevss/4n4-cloud`). Si usas un fork, debe ser **público** y contener `motor-n8n/`.
-- **Actualizar el motor** (flujos nuevos, versión de n8n): haz push al repo. Como el auto-deploy está apagado, los servicios existentes no cambian hasta su siguiente deploy (p. ej. **Restaurar ejemplos** desde el panel, que además importa los flujos que falten).
+- **Actualizar el motor** (flujos nuevos, versión de n8n): haz push al repo. Como el auto-deploy está apagado, los servicios existentes no cambian hasta que se construya una imagen nueva. Usa **Manual Deploy → Deploy latest commit** en Render después de integrar los cambios. **Restaurar ejemplos** puede reutilizar la última imagen y solo importa los flujos faltantes; no actualiza los existentes.
 - Variables de la app relacionadas: `N4_REPO_URL`, `N4_REPO_RAMA`, `N4_RENDER_REGION` (opcionales; ver [`.env.example`](../.env.example)).

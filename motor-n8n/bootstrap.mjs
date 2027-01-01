@@ -33,6 +33,14 @@ import path from "node:path";
 const PUERTO = Number(process.env.PORT || process.env.N8N_PORT || 5678);
 const DIR_FLUJOS = "/opt/n4/workflows";
 const CLI_TIMEOUT_MS = 6 * 60 * 1000;
+// Presupuesto compartido: no sumar tres timeouts de 6 min al arranque de n8n.
+// Reservamos al menos 5 minutos del margen habitual de despliegue de Render.
+const solicitado = Number(process.env.N4_PREPARACION_PRESUPUESTO_MS || 10 * 60 * 1000);
+const PREPARACION_MS = Number.isFinite(solicitado) && solicitado > 0
+  ? Math.min(solicitado, 10 * 60 * 1000)
+  : 10 * 60 * 1000;
+const finPreparacion = Date.now() + PREPARACION_MS;
+let preparacionIncompleta = false;
 
 // Deben coincidir con lib/paquetes.ts → ID_CREDENCIAL
 const CREDENCIALES = [
@@ -116,6 +124,11 @@ function cerrarPaginaDeEspera(servidor) {
 let hijoActual = null;
 function n8nCli(args) {
   return new Promise((resolve) => {
+    const margen = Math.min(CLI_TIMEOUT_MS, finPreparacion - Date.now());
+    if (margen <= 0) {
+      resolve({ codigo: -1, salida: "presupuesto total de preparación agotado" });
+      return;
+    }
     const env = { ...process.env, N8N_LOG_LEVEL: "info", N8N_LOG_OUTPUT: "console" };
     for (const c of CREDENCIALES) delete env[c.env];
     let salida = "";
@@ -136,7 +149,7 @@ function n8nCli(args) {
     const t = setTimeout(() => {
       salida += "\n(tiempo agotado)";
       hijo.kill("SIGKILL");
-    }, CLI_TIMEOUT_MS);
+    }, margen);
     hijo.on("error", (e) => {
       clearTimeout(t);
       hijoActual = null;
@@ -164,11 +177,13 @@ function escribirPrivado(archivo, contenido) {
 async function precargarFlujos() {
   const pack = (process.env.N4_WORKFLOW_PACK || "kgf").trim() || "kgf";
   if (!/^[a-z0-9_-]+$/i.test(pack)) {
+    preparacionIncompleta = true;
     log(`N4_WORKFLOW_PACK="${pack}" no es válido; no se precargan flujos.`);
     return;
   }
   const dir = path.join(DIR_FLUJOS, pack);
   if (!fs.existsSync(dir)) {
+    preparacionIncompleta = true;
     log(`No existe el paquete de flujos "${pack}"; no se precarga nada.`);
     return;
   }
@@ -178,15 +193,18 @@ async function precargarFlujos() {
     try {
       const w = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
       if (typeof w.id !== "string" || !w.id) {
+        preparacionIncompleta = true;
         log(`El flujo ${f} no tiene "id" fijo; lo omito.`);
         continue;
       }
       flujos.push({ archivo: f, id: w.id, nombre: w.name || f, contenido: w });
     } catch (e) {
+      preparacionIncompleta = true;
       log(`No pude leer ${f}: ${e.message}`);
     }
   }
   if (flujos.length === 0) {
+    preparacionIncompleta = true;
     log(`El paquete "${pack}" no tiene flujos.`);
     return;
   }
@@ -195,6 +213,7 @@ async function precargarFlujos() {
   log("Consultando los flujos existentes (la primera vez también crea las tablas; puede tardar)…");
   const lista = await n8nCli(["list:workflow", "--onlyId"]);
   if (lista.codigo !== 0) {
+    preparacionIncompleta = true;
     log(`No pude consultar los flujos existentes (código ${lista.codigo}); no importo nada para no sobrescribir. Detalle: ${colaDeSalida(lista.salida)}`);
     return;
   }
@@ -215,6 +234,7 @@ async function precargarFlujos() {
     if (r.codigo === 0) {
       log(`Flujos importados (quedan inactivos). ${colaDeSalida(r.salida, 2)}`);
     } else {
+      preparacionIncompleta = true;
       log(`Falló la importación de flujos (código ${r.codigo}). Detalle: ${colaDeSalida(r.salida)}`);
     }
   } finally {
@@ -243,6 +263,7 @@ async function importarCredenciales() {
     if (r.codigo === 0) {
       log("Credenciales listas (cifradas con la clave de la instancia).");
     } else {
+      preparacionIncompleta = true;
       log(`Falló la importación de credenciales (código ${r.codigo}). Detalle: ${colaDeSalida(r.salida)}`);
     }
   } finally {
@@ -274,6 +295,7 @@ async function main() {
     try {
       await precargarFlujos();
     } catch (e) {
+      preparacionIncompleta = true;
       log(`Error en la precarga de flujos: ${ocultar(e?.message || e)}`);
     }
   } else {
@@ -284,6 +306,7 @@ async function main() {
     try {
       await importarCredenciales();
     } catch (e) {
+      preparacionIncompleta = true;
       log(`Error al importar credenciales: ${ocultar(e?.message || e)}`);
     }
   } else {
@@ -291,9 +314,17 @@ async function main() {
   }
 
   await cerrarPaginaDeEspera(servidor);
-  log(`Preparación terminada en ${Math.round((Date.now() - inicio) / 1000)} s; arranco n8n.`);
+  if (preparacionIncompleta) {
+    log(`Preparación incompleta en ${Math.round((Date.now() - inicio) / 1000)} s; arranco n8n sin marcarla completa. Revisa los detalles anteriores y vuelve a intentar desde el panel.`);
+    process.exitCode = 1;
+  } else {
+    log(`Preparación terminada en ${Math.round((Date.now() - inicio) / 1000)} s; arranco n8n.`);
+  }
 }
 
 main()
-  .catch((e) => log(`Error inesperado en la preparación: ${ocultar(e?.message || e)}`))
-  .finally(() => process.exit(0));
+  .catch(async (e) => {
+    log(`Error inesperado en la preparación: ${ocultar(e?.message || e)}`);
+    process.exitCode = 1;
+    await cerrarPaginaDeEspera(servidor);
+  });

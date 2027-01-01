@@ -25,6 +25,9 @@ USAR
 
 ACTUALIZAR
   Vuelve a dar doble clic en "Instalar 4n4.bat". Tus flujos no se borran.
+  Si ya tienes los ejemplos 03-06, su modelo de IA no se reemplaza solo.
+  Consulta la guia para actualizarlo sin borrar tus cambios:
+  https://github.com/amadevss/4n4-cloud/blob/main/docs/08-actualizar-modelos-ia.md
 
 DESINSTALAR
   Menú Inicio > carpeta "4n4" > "Desinstalar 4n4".
