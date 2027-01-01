@@ -13,7 +13,7 @@
  * o, si no existe, PowerShell `Compress-Archive` (Windows).
  */
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -62,14 +62,19 @@ for (const f of flujos) {
 for (const a of ["instalar-4n4.ps1", "abrir-4n4.ps1", "desinstalar-4n4.ps1"]) {
   const buf = readFileSync(join(dirWindows, a));
   if (!(buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf)) avisos.push(`${a} no tiene BOM UTF-8 (PowerShell 5.1 leerá mal los acentos)`);
-  if (!buf.includes("\r\n")) avisos.push(`${a} no tiene finales de línea CRLF`);
 }
 
 // 2. Carpeta temporal con la estructura final
 const tmp = mkdtempSync(join(tmpdir(), "4n4-zip-"));
 const carpeta = join(tmp, "4n4-windows");
 mkdirSync(join(carpeta, "flujos", paquete), { recursive: true });
-for (const a of ARCHIVOS) cpSync(join(dirWindows, a), join(carpeta, a));
+// El ZIP debe funcionar también cuando el código se obtuvo como blobs de Git
+// (LF). Conserva los bytes UTF-8/BOM y normaliza solo los archivos de Windows.
+for (const a of ARCHIVOS) {
+  const origen = readFileSync(join(dirWindows, a));
+  const crlf = Buffer.from(origen.toString("latin1").replace(/\r?\n/g, "\r\n"), "latin1");
+  writeFileSync(join(carpeta, a), crlf);
+}
 for (const f of flujos) cpSync(join(dirFlujos, f), join(carpeta, "flujos", paquete, f));
 
 // 3. Comprimir

@@ -63,11 +63,13 @@
       "parameters": {
         "model": {
           "__rl": true,
-          "value": "gpt-4o-mini",
+          "value": "gpt-6-luna",
           "mode": "list",
-          "cachedResultName": "gpt-4o-mini"
+          "cachedResultName": "gpt-6-luna"
         },
-        "options": {}
+        "options": {
+          "extraBody": "{\"reasoning_effort\":\"none\"}"
+        }
       },
       "id": "6962cec6-22c9-45b8-a7d7-2c8e263ee8c9",
       "name": "Modelo OpenAI",

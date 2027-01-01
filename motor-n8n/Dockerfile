@@ -45,6 +45,7 @@ ENV DB_TYPE=postgresdb \
 #    el de Python se omite solo porque la imagen no trae python3.
 #  - N8N_CONCURRENCY_PRODUCTION_LIMIT: máximo de ejecuciones de producción a la vez
 #    (formularios, chat, webhooks); las demás esperan en cola en lugar de agotar la RAM.
+#    Una a la vez por defecto en Free; configurar conscientemente si hay más recursos.
 #  - Avisos de versión, banners dinámicos y del programa de contratación: peticiones y
 #    temporizadores que no aportan nada en la capacitación.
 #  - Paquetes de comunidad: el disco de Render es efímero (se perderían al reiniciar).
@@ -52,8 +53,8 @@ ENV DB_TYPE=postgresdb \
 #    7 días o al pasar de 2000 para no llenar el Supabase gratuito.
 ENV NODE_OPTIONS=--max-old-space-size=320 \
     N8N_RUNNERS_MAX_OLD_SPACE_SIZE=80 \
-    N8N_RUNNERS_MAX_CONCURRENCY=2 \
-    N8N_CONCURRENCY_PRODUCTION_LIMIT=3 \
+    N8N_RUNNERS_MAX_CONCURRENCY=1 \
+    N8N_CONCURRENCY_PRODUCTION_LIMIT=1 \
     N8N_VERSION_NOTIFICATIONS_ENABLED=false \
     N8N_DYNAMIC_BANNERS_ENABLED=false \
     N8N_HIRING_BANNER_ENABLED=false \

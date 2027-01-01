@@ -75,10 +75,15 @@ npm run dev                     # http://localhost:3000
 
 En desarrollo `N4_APP_URL=http://localhost:3000` y registra también las URIs `http://localhost:3000/...` en cada proveedor. Ojo: el n8n del usuario solo permite mostrarse dentro de un iframe de `N4_APP_URL`; si el servicio se creó desde producción, ábrelo en pestaña nueva cuando pruebes en local.
 
+### Actualizar los modelos de IA
+
+Los ejemplos 03–06 de nuevas instalaciones usan `gpt-6-luna`. Si ya instalaste 4n4 Cloud en Render o Windows, sigue la [guía de actualización de modelos](docs/08-actualizar-modelos-ia.md) para cambiar el nodo en tus flujos conservando tus datos y modificaciones.
+
 Regenerar el ZIP de Windows tras cambiar `windows/` o `motor-n8n/workflows/`:
 
 ```bash
 node scripts/empaquetar-windows.mjs
+python3 scripts/verificar-modelos-ejemplos.py
 ```
 
 ## Despliegue (resumen)

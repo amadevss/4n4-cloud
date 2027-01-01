@@ -103,7 +103,9 @@ if [ "$PRECARGA" != "0" ] || [ "$SYNC" != "0" ]; then
   BOOT_PID=$!
   # Si Render detiene el contenedor a media preparación, terminamos el bootstrap.
   trap 'kill -TERM "$BOOT_PID" 2>/dev/null; wait "$BOOT_PID" 2>/dev/null; exit 143' TERM INT
-  wait "$BOOT_PID"
+  if ! wait "$BOOT_PID"; then
+    log "Preparación incompleta; inicio n8n para conservar el acceso. Revisa los logs de precarga."
+  fi
   trap - TERM INT
 else
   log "N4_PRECARGA=0 y N4_SYNC_CREDENCIALES=0: no hay nada que preparar."
